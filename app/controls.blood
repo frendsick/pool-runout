@@ -58,7 +58,7 @@ priv fn slider(
             v.attr("style", "--amount:${(value - low) / (high - low) * 100.0}%")
             v.value(number(value))
             v.on(web.INPUT) { e =>
-                let x = std.num.parse_f64(e.value) ?? (low - 1.0)
+                let x = std.num.parse_f64(e.value) catch { std.Malformed { .. } => return .None }
                 if x >= low && x <= high { .Some(.Adjust(control, x)) } else { .None }
             }
         }

@@ -54,3 +54,8 @@ test "running and check side deflect the rebound less at glancing angles" {
     assert right > running && running > grazing_run && grazing_run > 0.0
     assert left > check && check > grazing_check && grazing_check > 0.0
 }
+
+test "a rolling ball with no contact travels until it stops" {
+    let (distance, duration, speed) = travel(24.0, 24.0, .None)
+    assert distance == 24.0 && duration == 2.0 && speed == 0.0
+}

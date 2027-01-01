@@ -9,11 +9,10 @@ priv struct Contact {
 
 priv const CONTACT_EPSILON: f64 = 0.000000001
 
-@derive(Copy)
 priv struct Sweep {
     start: Point
     direction: Point
-    hit: Contact
+    hit: Option<Contact> = .None
 }
 
 // Trace each straight cushion or jaw clockwise, with the cloth on the right.
@@ -29,10 +28,10 @@ priv fn Sweep.edge(mut s: Sweep, x: f64, y: f64, end_x: f64, end_y: f64) {
     let gap = rx * normal.x + ry * normal.y - RADIUS
     if gap < -CONTACT_EPSILON { return }
     let distance = std.f64.max(0.0, gap) / approach
-    if distance >= s.hit.distance { return }
+    if s.hit is .Some(hit) && distance >= hit.distance { return }
     let along = (rx + s.direction.x * distance) * dx + (ry + s.direction.y * distance) * dy
     if along >= -CONTACT_EPSILON && along <= length * length + CONTACT_EPSILON {
-        s.hit = Contact { distance, normal, pocket: false }
+        s.hit = .Some(Contact { distance, normal, pocket: false })
     }
 }
 
@@ -48,17 +47,18 @@ priv fn Sweep.circle(mut s: Sweep, x: f64, y: f64, radius: f64, pocket: bool = f
     let square = reach * reach - across * across
     if square <= CONTACT_EPSILON { return }
     let distance = along - square.sqrt()
-    if distance < -CONTACT_EPSILON || distance >= s.hit.distance { return }
+    if distance < -CONTACT_EPSILON { return }
+    if s.hit is .Some(hit) && distance >= hit.distance { return }
     let normal = Point {
         x: (s.direction.x * distance - dx) / reach,
         y: (s.direction.y * distance - dy) / reach,
     }
-    s.hit = Contact { distance: std.f64.max(0.0, distance), normal, pocket }
+    s.hit = .Some(Contact { distance: std.f64.max(0.0, distance), normal, pocket })
 }
 
 /// First contact for a ball centre moving in a unit direction. The normal
 /// points into the playing area. A ball on a rail can hit it at distance zero.
-priv fn next_contact(start: Point, direction: Point) -> Contact {
+priv fn next_contact(start: Point, direction: Point) -> Option<Contact> {
     // Cushion noses and facing endpoints in the top left quarter of site/public/table.svg.
     // Swap x and y to get the matching corner jaw on the short rail.
     let corner_nose = 8.75f64
@@ -74,14 +74,13 @@ priv fn next_contact(start: Point, direction: Point) -> Contact {
     let side_offset = -6.5f64
     let side_pocket_radius = 6.0f64
 
-    let best = Contact { distance: LENGTH + WIDTH, normal: Point { x: 0.0, y: 0.0 }, pocket: false }
+    let best: Option<Contact> = .None
     // Mirror the ray to test all four quarters.
     for (x, sx) in [(start.x, 1.0f64), (LENGTH - start.x, -1.0)] {
         for (y, sy) in [(start.y, 1.0f64), (WIDTH - start.y, -1.0)] {
             let s = Sweep {
                 start: Point { x, y },
                 direction: Point { x: direction.x * sx, y: direction.y * sy },
-                hit: best,
             }
             s.edge(0.0, WIDTH / 2.0, 0.0, corner_nose)
             s.circle(-corner_nose_radius, corner_nose, corner_nose_radius)
@@ -93,10 +92,12 @@ priv fn next_contact(start: Point, direction: Point) -> Contact {
             s.circle(side_nose, -side_nose_radius, side_nose_radius)
             s.edge(side_tip.x, side_tip.y, side_back.x, side_back.y)
             if sx > 0.0 { s.circle(LENGTH / 2.0, side_offset, side_pocket_radius, true) }
-            if s.hit.distance < best.distance {
-                best = s.hit
-                best.normal.x *= sx
-                best.normal.y *= sy
+            if s.hit is .Some(hit) {
+                if best is .Some(previous) && previous.distance <= hit.distance { continue }
+                let candidate = hit
+                candidate.normal.x *= sx
+                candidate.normal.y *= sy
+                best = .Some(candidate)
             }
         }
     }
