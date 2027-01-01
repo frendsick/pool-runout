@@ -1,0 +1,42 @@
+namespace physics
+
+test "tip height and launch speed control the roll to a stop" {
+    let start = Point { x: 64.0, y: 80.0 }
+    let bottom = shoot(start, 0.0, 40.0, 0.0, -2.0)
+    let centre = shoot(start, 0.0, 40.0, 0.0, 0.0)
+    let top = shoot(start, 0.0, 40.0, 0.0, 2.0)
+    let soft = shoot(start, 0.0, 20.0, 0.0, 0.0)
+    assert !top.pocketed && top.count() == 1
+    assert top.end(0).y < centre.end(0).y
+    assert bottom.end(0).y > centre.end(0).y
+    assert soft.end(0).y > centre.end(0).y
+    assert centre.at(centre.duration + 1.0) == centre.end(0)
+    assert centre.at(0.0).y - centre.at(0.1).y > centre.at(1.0).y - centre.at(1.1).y
+}
+
+test "free shots play past the diamond check along the same route" {
+    let drill = diamond_check(.Right, 1.5)
+    let shot = shoot(drill.start, 0.0, LAUNCH_SPEED, 1.5, 0.0)
+    assert shot.count() > 2
+    assert shot.end(0) == drill.end(0)
+    assert shot.end(1) == drill.end(1)
+    assert shot.at(drill.duration + 0.1).y < drill.end(1).y
+}
+
+test "a ball against a cushion can rebound immediately" {
+    let start = Point { x: 72.0, y: RADIUS }
+    let shot = shoot(start, 0.0, 60.0, 0.0, 0.0)
+    assert shot.at(0.0) == start
+    assert shot.at(0.1).y > start.y
+    assert shot.at(shot.duration).y > shot.at(0.1).y
+}
+
+test "running side opens the rebound and check side shortens it" {
+    let start = Point { x: 70.0, y: 30.0 }
+    let running = shoot(start, 25.0, 130.0, 1.0, 0.0)
+    let plain = shoot(start, 25.0, 130.0, 0.0, 0.0)
+    let check = shoot(start, 25.0, 130.0, -1.0, 0.0)
+    assert running.end(0) == plain.end(0) && plain.end(0) == check.end(0)
+    assert running.end(1).x > plain.end(1).x
+    assert check.end(1).x < plain.end(1).x
+}

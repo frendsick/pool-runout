@@ -10,8 +10,8 @@ test "keep the launch square at 165 cm/s from the documented diamonds" {
         assert (speed - 165.0).abs() < 0.1
         assert straight.at(straight.duration).x == x
         let spun = diamond_check(side, 2.0)
-        assert spun.contact_time == straight.contact_time
-        for t in [0.0f64, 0.1, 0.4, straight.contact_time] {
+        assert spun.legs[0].duration == straight.legs[0].duration
+        for t in [0.0f64, 0.1, 0.4, straight.legs[0].duration] {
             let point = spun.at(t)
             assert point == straight.at(t)
             assert point.x == x
@@ -37,7 +37,7 @@ test "each spin step increases displacement and left mirrors right" {
         assert offset > previous && offset - previous < 0.4
         previous = offset
         assert left.duration == right.duration
-        for t in [0.0f64, right.contact_time, 1.2, right.duration] {
+        for t in [0.0f64, right.legs[0].duration, 1.2, right.duration] {
             let l = left.at(t)
             let r = right.at(t)
             assert (l.x + r.x - 254.0).abs() < 0.00001
@@ -48,12 +48,13 @@ test "each spin step increases displacement and left mirrors right" {
 
 test "play through contact and hold the first opposite rail touch even after a late frame" {
     let shot = diamond_check(.Right, 1.0)
-    assert shot.contact_time > 0.6 && shot.contact_time < 0.8
+    let contact_time = shot.legs[0].duration
+    assert contact_time > 0.6 && contact_time < 0.8
     assert shot.duration > 2.2 && shot.duration < 2.5
-    let contact = shot.at(shot.contact_time)
-    assert contact.y == RADIUS
-    assert shot.at(shot.contact_time - 0.01).y > contact.y
-    assert shot.at(shot.contact_time + 0.01).y > contact.y
+    let contact = shot.at(contact_time)
+    assert (contact.y - RADIUS).abs() < 0.00001
+    assert shot.at(contact_time - 0.01).y > contact.y
+    assert shot.at(contact_time + 0.01).y > contact.y
     let end = shot.at(shot.duration)
     assert (end.y + RADIUS - 127.0).abs() < 0.00001
     assert shot.at(shot.duration + 1.0) == end

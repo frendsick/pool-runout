@@ -1,0 +1,89 @@
+namespace physics
+
+@derive(Copy)
+priv struct Contact {
+    distance: f64
+    normal: Point
+    pocket: bool
+}
+
+priv const CONTACT_EPSILON: f64 = 0.000000001
+
+@derive(Copy)
+priv struct Sweep {
+    start: Point
+    direction: Point
+    hit: Contact
+}
+
+// Trace each straight cushion or jaw clockwise, with the cloth on the right.
+priv fn Sweep.edge(mut s: Sweep, x: f64, y: f64, end_x: f64, end_y: f64) {
+    let dx = end_x - x
+    let dy = end_y - y
+    let length = (dx * dx + dy * dy).sqrt()
+    let normal = Point { x: -dy / length, y: dx / length }
+    let approach = -(s.direction.x * normal.x + s.direction.y * normal.y)
+    if approach <= CONTACT_EPSILON { return }
+    let rx = s.start.x - x
+    let ry = s.start.y - y
+    let gap = rx * normal.x + ry * normal.y - RADIUS
+    if gap < -CONTACT_EPSILON { return }
+    let distance = std.f64.max(0.0, gap) / approach
+    if distance >= s.hit.distance { return }
+    let along = (rx + s.direction.x * distance) * dx + (ry + s.direction.y * distance) * dy
+    if along >= -CONTACT_EPSILON && along <= length * length + CONTACT_EPSILON {
+        s.hit = Contact { distance, normal, pocket: false }
+    }
+}
+
+// Expand each round nose by a ball radius. A pocket takes the ball as
+// soon as its centre crosses the opening, so keep the visible radius.
+priv fn Sweep.circle(mut s: Sweep, x: f64, y: f64, radius: f64, pocket: bool = false) {
+    let dx = x - s.start.x
+    let dy = y - s.start.y
+    let along = dx * s.direction.x + dy * s.direction.y
+    if along <= 0.0 { return }
+    let across = dx * s.direction.y - dy * s.direction.x
+    let reach = if pocket { radius } else { radius + RADIUS }
+    let square = reach * reach - across * across
+    if square <= CONTACT_EPSILON { return }
+    let distance = along - square.sqrt()
+    if distance < -CONTACT_EPSILON || distance >= s.hit.distance { return }
+    let normal = Point {
+        x: (s.direction.x * distance - dx) / reach,
+        y: (s.direction.y * distance - dy) / reach,
+    }
+    s.hit = Contact { distance: std.f64.max(0.0, distance), normal, pocket }
+}
+
+/// First contact for a ball centre moving in a unit direction. The normal
+/// points into the playing area. A ball on a rail can hit it at distance zero.
+priv fn next_contact(start: Point, direction: Point) -> Contact {
+    let best = Contact { distance: LENGTH + WIDTH, normal: Point { x: 0.0, y: 0.0 }, pocket: false }
+    // Mirror the ray to reuse the top left quarter of site/public/table.svg.
+    for (x, sx) in [(start.x, 1.0f64), (LENGTH - start.x, -1.0)] {
+        for (y, sy) in [(start.y, 1.0f64), (WIDTH - start.y, -1.0)] {
+            let s = Sweep {
+                start: Point { x, y },
+                direction: Point { x: direction.x * sx, y: direction.y * sy },
+                hit: best,
+            }
+            s.edge(0.0, WIDTH / 2.0, 0.0, 8.75)
+            s.circle(-1.5, 8.75, 1.5)
+            s.edge(-0.6, 7.55, -4.5, 4.625)
+            s.circle(-2.1, -2.1, 6.3, true)
+            s.edge(4.625, -4.5, 7.55, -0.6)
+            s.circle(8.75, -1.5, 1.5)
+            s.edge(8.75, 0.0, 119.5, 0.0)
+            s.circle(119.5, -0.65, 0.65)
+            s.edge(120.1, -0.9, 118.6, -4.5)
+            if sx > 0.0 { s.circle(LENGTH / 2.0, -6.5, 6.0, true) }
+            if s.hit.distance < best.distance {
+                best = s.hit
+                best.normal.x *= sx
+                best.normal.y *= sy
+            }
+        }
+    }
+    best
+}
