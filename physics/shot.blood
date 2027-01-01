@@ -7,9 +7,22 @@ pub const DIAMOND: f64 = LENGTH / 8.0
 pub const RADIUS: f64 = 5.715 / 2.0
 pub const LAUNCH_SPEED: f64 = 165.0
 pub const MAX_SPEED: f64 = 350.0
+pub const MAX_TIPS: f64 = 2.0
+pub const TIP_OFFSET_IN_RADII: f64 = 0.25
 
+priv const DIAMOND_START_Y: f64 = 89.0
 priv const SLIDE_DECEL: f64 = 196.0
 priv const ROLL_DECEL: f64 = 12.0
+
+// Fitted to the first two square rebounds in docs/references/diamond-check.mp4.
+// One tip moves the finish about one diamond across the width of the table.
+priv const REBOUND_SLOPE_PER_TIP: f64 = 0.262
+
+// Estimated fractions of incoming speed and sidespin at a cushion.
+// The extra speed loss on a square hit leaves 76% of the incoming speed.
+priv const GRAZING_SPEED_RETENTION: f64 = 0.95
+priv const EXTRA_SQUARE_SPEED_LOSS: f64 = 0.19
+priv const SPIN_RETENTION: f64 = 0.5
 
 @derive(Copy, Eq, Show)
 pub enum Side { Left, Right }
@@ -97,8 +110,8 @@ priv fn trace(start: Point, aim: f64, speed: f64, side: f64, height: f64, drill:
     let dir = direction(aim)
     let pace = speed
     // A solid sphere struck at centre height rolls at 5/7 of its launch speed.
-    // Each tip above centre adds a quarter radius of leverage to the strike.
-    let rolling = speed * (5.0 / 7.0) * (1.0 + height / 4.0)
+    let centre_roll_fraction = 5.0f64 / 7.0
+    let rolling = speed * centre_roll_fraction * (1.0 + height * TIP_OFFSET_IN_RADII)
     let spin = side
     loop {
         let hit = next_contact(pos, dir)
@@ -113,23 +126,23 @@ priv fn trace(start: Point, aim: f64, speed: f64, side: f64, height: f64, drill:
         }
         if drill && shot.count() == 2 { break }
 
-        // Resolve along the inward normal and the cushion tangent.
-        // A square approach adds 0.262 per tip to the rebound slope in the
-        // diamond check. On grazing hits the cushion grips the ball less.
+        // On grazing hits the cushion grips the ball less.
         let n = hit.normal
         let normal = -(dir.x * n.x + dir.y * n.y)
         let tangent = dir.x * n.y - dir.y * n.x
-        let kick = 0.262 * spin * normal * normal
+        let kick = REBOUND_SLOPE_PER_TIP * spin * normal * normal
         let along = tangent + kick
         let length = (normal * normal + along * along).sqrt()
         dir = Point {
             x: (normal * n.x + along * n.y) / length
             y: (normal * n.y - along * n.x) / length
         }
-        // Approximate rolling immediately after rebound. Check side costs pace.
-        pace = incoming * (0.95 - 0.19 * normal + std.f64.min(0.0, kick * tangent))
+        let retained = GRAZING_SPEED_RETENTION - EXTRA_SQUARE_SPEED_LOSS * normal
+        let check_loss = std.f64.max(0.0, -kick * tangent)
+        pace = incoming * (retained - check_loss)
+        // Approximate rolling immediately after rebound.
         rolling = pace
-        spin *= 0.5
+        spin *= SPIN_RETENTION
     }
     move shot
 }
@@ -139,14 +152,14 @@ pub fn shoot(start: Point, aim: f64, speed: f64, side: f64, height: f64) -> Shot
     requires start.x >= RADIUS && start.x <= LENGTH - RADIUS
         && start.y >= RADIUS && start.y <= WIDTH - RADIUS
         && speed > 0.0 && speed <= MAX_SPEED && aim >= -360.0 && aim <= 360.0
-        && side >= -2.0 && side <= 2.0 && height >= -2.0 && height <= 2.0
+        && side >= -MAX_TIPS && side <= MAX_TIPS && height >= -MAX_TIPS && height <= MAX_TIPS
 {
     trace(start, aim, speed, side, height, false)
 }
 
 /// Stop at the second rail so the finish can be compared with the diamonds.
-pub fn diamond_check(side: Side, tips: f64) -> Shot requires tips >= 0.0 && tips <= 2.0 {
+pub fn diamond_check(side: Side, tips: f64) -> Shot requires tips >= 0.0 && tips <= MAX_TIPS {
     let sign = match side { .Left => -1.0, .Right => 1.0 }
-    let start = Point { x: LENGTH / 2.0 + sign * DIAMOND, y: 89.0 }
+    let start = Point { x: LENGTH / 2.0 + sign * DIAMOND, y: DIAMOND_START_Y }
     trace(start, 0.0, LAUNCH_SPEED, sign * tips, 0.0, true)
 }

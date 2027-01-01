@@ -1,6 +1,16 @@
 namespace runout
 
-// Round the ball radius up to the nearest 0.1 cm step for both sliders and dragging.
+// Include the rails in the SVG viewBox, pointer coordinates, and layout.
+priv const RAIL_WIDTH: f64 = 15.0
+priv const TABLE_LENGTH: f64 = physics.LENGTH + 2.0 * RAIL_WIDTH
+priv const TABLE_WIDTH: f64 = physics.WIDTH + 2.0 * RAIL_WIDTH
+
+priv const POSITION_STEPS_PER_CM: f64 = 10.0
+priv const AIM_STEPS_PER_DEGREE: f64 = 10.0
+priv const SLOW_MOTION_RATE: f64 = 0.25
+priv const NO_POINTER: i32 = -1
+
+// Round the ball radius up to the nearest position step for both sliders and dragging.
 priv const INSET: f64 = 2.9
 
 @derive(Copy, Default, Eq, web.Wire)
@@ -22,7 +32,7 @@ pub struct State {
     pub elapsed: f64 = 0.0
     pub playing: bool = false
     pub slow: bool = false
-    pub pointer: i32 = -1
+    pub pointer: i32 = NO_POINTER
     pub moving_ball: bool = false
 }
 
@@ -56,31 +66,34 @@ priv fn sidespin(s: State) -> f64 {
 priv fn State.restore(mut s: State) {
     s.playing = false
     s.elapsed = 0.0
-    s.pointer = -1
+    s.pointer = NO_POINTER
 }
 
-// The SVG turns clockwise on portrait screens. Pointer coordinates are relative
-// to the displayed rectangle, including the 15 cm rail on each edge.
+// The SVG turns clockwise on portrait screens.
 priv fn point_at(mut s: State, e: web.PointerEvent, press: bool) {
     if e.width <= 0.0 || e.height <= 0.0 { return }
     let u = e.local_x.to_f64() / e.width.to_f64()
     let v = e.local_y.to_f64() / e.height.to_f64()
     let portrait = e.height > e.width
-    let x = (if portrait { v } else { u }) * (physics.LENGTH + 30.0) - 15.0
-    let y = (if portrait { 1.0 - u } else { v }) * (physics.WIDTH + 30.0) - 15.0
+    let x = (if portrait { v } else { u }) * TABLE_LENGTH - RAIL_WIDTH
+    let y = (if portrait { 1.0 - u } else { v }) * TABLE_WIDTH - RAIL_WIDTH
     let dx = x - s.stroke.x
     let dy = y - s.stroke.y
     if press {
-        let scale = std.f64.max(e.width.to_f64(), e.height.to_f64()) / (physics.LENGTH + 30.0)
-        let reach = std.f64.max(physics.RADIUS, 20.0 / scale)
+        let scale = std.f64.max(e.width.to_f64(), e.height.to_f64()) / TABLE_LENGTH
+        let min_grab_radius_px = 20.0f64
+        let reach = std.f64.max(physics.RADIUS, min_grab_radius_px / scale)
         s.moving_ball = dx * dx + dy * dy <= reach * reach
         if s.moving_ball { return }
     }
     if s.moving_ball {
-        s.stroke.x = std.f64.clamp((x * 10.0).round() / 10.0, INSET, physics.LENGTH - INSET)
-        s.stroke.y = std.f64.clamp((y * 10.0).round() / 10.0, INSET, physics.WIDTH - INSET)
+        let steps = POSITION_STEPS_PER_CM
+        s.stroke.x = std.f64.clamp((x * steps).round() / steps, INSET, physics.LENGTH - INSET)
+        s.stroke.y = std.f64.clamp((y * steps).round() / steps, INSET, physics.WIDTH - INSET)
     } else if dx != 0.0 || dy != 0.0 {
-        s.stroke.aim = (std.f64.atan2(dx, -dy) * 1800.0 / std.f64.PI).round() / 10.0
+        let half_turn_steps = 180.0 * AIM_STEPS_PER_DEGREE
+        let steps = std.f64.atan2(dx, -dy) * half_turn_steps / std.f64.PI
+        s.stroke.aim = steps.round() / AIM_STEPS_PER_DEGREE
     }
 }
 
@@ -108,23 +121,23 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             }
             if previous != s.stroke || tips != s.tips { s.restore() }
         },
-        .Press(e) => if s.pointer == -1 && e.button == 0 {
+        .Press(e) => if s.pointer == NO_POINTER && e.button == 0 {
             s.pointer = e.pointer_id
             cmds.set_pointer_capture(.Select(".surface"), e.pointer_id)
             point_at(mut s, e, true)
         },
         .Drag(e) => if s.pointer == e.pointer_id { point_at(mut s, e, false) },
-        .Release(id) => if s.pointer == id { s.pointer = -1 },
+        .Release(id) => if s.pointer == id { s.pointer = NO_POINTER },
         .Restore => s.restore(),
         .Slow => s.slow = !s.slow,
         .PlayPause => {
-            s.pointer = -1
+            s.pointer = NO_POINTER
             if s.elapsed >= s.shot().duration { s.elapsed = 0.0 }
             s.playing = !s.playing
         },
         .Frame(dt) => if s.playing {
             let duration = s.shot().duration
-            let advance = if s.slow { dt / 4.0 } else { dt }
+            let advance = if s.slow { dt * SLOW_MOTION_RATE } else { dt }
             s.elapsed = std.f64.min(s.elapsed + advance, duration)
             s.playing = s.elapsed < duration
         },
@@ -143,6 +156,7 @@ priv fn draw(s: State, mut v: web.View<Msg>) {
     let shot = s.shot()
     let end = shot.at(shot.duration)
     v.main(class: if s.free { "free" } else { "drill" }) { v =>
+        v.attr("style", "--table-length:${TABLE_LENGTH};--table-width:${TABLE_WIDTH}")
         v.header { v =>
             v.h1(class: "wordmark") { v => v.text("Runout") }
             v.div(class: "switch", role: "group", label: "Shot setup") { v =>

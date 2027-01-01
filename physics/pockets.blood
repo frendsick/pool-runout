@@ -59,8 +59,23 @@ priv fn Sweep.circle(mut s: Sweep, x: f64, y: f64, radius: f64, pocket: bool = f
 /// First contact for a ball centre moving in a unit direction. The normal
 /// points into the playing area. A ball on a rail can hit it at distance zero.
 priv fn next_contact(start: Point, direction: Point) -> Contact {
+    // Cushion noses and facing endpoints in the top left quarter of site/public/table.svg.
+    // Swap x and y to get the matching corner jaw on the short rail.
+    let corner_nose = 8.75f64
+    let corner_nose_radius = 1.5f64
+    let corner_tip = Point { x: 7.55, y: -0.6 }
+    let corner_back = Point { x: 4.625, y: -4.5 }
+    let corner_offset = -2.1f64
+    let corner_pocket_radius = 6.3f64
+    let side_nose = 119.5f64
+    let side_nose_radius = 0.65f64
+    let side_tip = Point { x: 120.1, y: -0.9 }
+    let side_back = Point { x: 118.6, y: -4.5 }
+    let side_offset = -6.5f64
+    let side_pocket_radius = 6.0f64
+
     let best = Contact { distance: LENGTH + WIDTH, normal: Point { x: 0.0, y: 0.0 }, pocket: false }
-    // Mirror the ray to reuse the top left quarter of site/public/table.svg.
+    // Mirror the ray to test all four quarters.
     for (x, sx) in [(start.x, 1.0f64), (LENGTH - start.x, -1.0)] {
         for (y, sy) in [(start.y, 1.0f64), (WIDTH - start.y, -1.0)] {
             let s = Sweep {
@@ -68,16 +83,16 @@ priv fn next_contact(start: Point, direction: Point) -> Contact {
                 direction: Point { x: direction.x * sx, y: direction.y * sy },
                 hit: best,
             }
-            s.edge(0.0, WIDTH / 2.0, 0.0, 8.75)
-            s.circle(-1.5, 8.75, 1.5)
-            s.edge(-0.6, 7.55, -4.5, 4.625)
-            s.circle(-2.1, -2.1, 6.3, true)
-            s.edge(4.625, -4.5, 7.55, -0.6)
-            s.circle(8.75, -1.5, 1.5)
-            s.edge(8.75, 0.0, 119.5, 0.0)
-            s.circle(119.5, -0.65, 0.65)
-            s.edge(120.1, -0.9, 118.6, -4.5)
-            if sx > 0.0 { s.circle(LENGTH / 2.0, -6.5, 6.0, true) }
+            s.edge(0.0, WIDTH / 2.0, 0.0, corner_nose)
+            s.circle(-corner_nose_radius, corner_nose, corner_nose_radius)
+            s.edge(corner_tip.y, corner_tip.x, corner_back.y, corner_back.x)
+            s.circle(corner_offset, corner_offset, corner_pocket_radius, true)
+            s.edge(corner_back.x, corner_back.y, corner_tip.x, corner_tip.y)
+            s.circle(corner_nose, -corner_nose_radius, corner_nose_radius)
+            s.edge(corner_nose, 0.0, side_nose, 0.0)
+            s.circle(side_nose, -side_nose_radius, side_nose_radius)
+            s.edge(side_tip.x, side_tip.y, side_back.x, side_back.y)
+            if sx > 0.0 { s.circle(LENGTH / 2.0, side_offset, side_pocket_radius, true) }
             if s.hit.distance < best.distance {
                 best = s.hit
                 best.normal.x *= sx

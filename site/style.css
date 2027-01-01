@@ -21,7 +21,9 @@ main {
   display: grid;
   gap: 18px;
   margin: 16px auto;
-  width: min(94vw, 1480px, max(840px, calc((100svh - 232px) * 284 / 157)));
+  --table-ratio: calc(var(--table-length) / var(--table-width));
+  --panel: 232px;
+  width: min(94vw, 1480px, max(840px, calc((100svh - var(--panel)) * var(--table-ratio))));
 }
 
 header, .switch, .playback, button, .reading, .scale {
@@ -62,7 +64,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .switch button:hover { color: white }
 .switch svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
 
-.table { aspect-ratio: 284 / 157; position: relative; width: 100% }
+.table { aspect-ratio: var(--table-ratio); position: relative; width: 100% }
 .surface {
   display: block;
   width: 100%;
@@ -103,10 +105,11 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .offset { font-size: .86rem; text-align: center; width: 230px }
 .offset span { color: var(--muted); margin-right: 8px }
 .gauge {
+  --gauge-start: calc(360deg - var(--sweep) / 2);
   width: 96px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: conic-gradient(from 220deg, var(--mint), #a4f653 var(--pace), #53616a var(--pace) 280deg, transparent 280deg);
+  background: conic-gradient(from var(--gauge-start), var(--mint), #a4f653 var(--pace), #53616a var(--pace) var(--sweep), transparent var(--sweep));
   display: grid;
   place-items: center;
   position: relative;
@@ -116,7 +119,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 5%, white 3%, #0e1519 3.6% 4.6%, transparent 5%);
-  transform: rotate(calc(220deg + var(--pace)));
+  transform: rotate(calc(var(--gauge-start) + var(--pace)));
 }
 .gauge span {
   position: absolute;
@@ -189,7 +192,12 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .play svg { width: 23px; fill: currentColor; stroke: none }
 
 @media (max-width: 1030px), (max-height: 700px), (orientation: portrait) {
-  main { gap: 10px; margin: 8px auto; width: min(96vw, max(650px, calc((100svh - 184px) * 284 / 157))) }
+  main {
+    --panel: 184px;
+    gap: 10px;
+    margin: 8px auto;
+    width: min(96vw, max(650px, calc((100svh - var(--panel)) * var(--table-ratio))));
+  }
   header, .controls { padding-inline: 2px }
   .wordmark { font-size: 1.3rem }
   .hint { font-size: .82rem }
@@ -220,9 +228,14 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   .offset span { display: block; margin: 0 }
   .reading { font-size: clamp(.68rem, 3.1vw, .85rem) }
   .drill { --panel: 248px }
-  .table { width: min(100%, max(100px, calc((100svh - var(--panel, 294px)) * 157 / 284))); margin: auto; aspect-ratio: 157 / 284 }
+  .free { --panel: 294px }
+  .table {
+    width: min(100%, max(100px, calc((100svh - var(--panel)) / var(--table-ratio))));
+    margin: auto;
+    aspect-ratio: 1 / var(--table-ratio);
+  }
   .surface {
-    width: calc(100% * 284 / 157);
+    width: calc(100% * var(--table-ratio));
     position: absolute;
     top: 50%;
     left: 50%;
@@ -244,10 +257,14 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 
 @media (orientation: landscape) and ((max-height: 550px) or (max-width: 700px)) {
   main {
-    width: min(96vw, calc((100svh - 74px) * 284 / 157 + 254px));
-    grid-template-columns: 1fr 234px;
+    --header-height: 74px;
+    --controls-width: 234px;
+    --controls-gap: 20px;
+    --table-space: calc((100svh - var(--header-height)) * var(--table-ratio));
+    width: min(96vw, calc(var(--table-space) + var(--controls-width) + var(--controls-gap)));
+    grid-template-columns: 1fr var(--controls-width);
     align-items: center;
-    column-gap: 20px;
+    column-gap: var(--controls-gap);
   }
   header { grid-column: 1 / -1 }
   .hint { font-size: .72rem }

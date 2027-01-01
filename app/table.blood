@@ -42,7 +42,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
     }
     v.div(class: "table") { v =>
         v.el("svg", class: "surface", role: "img", label: label) { v =>
-            v.attr("viewBox", "-15 -15 ${physics.LENGTH + 30.0} ${physics.WIDTH + 30.0}")
+            v.attr("viewBox", "-${RAIL_WIDTH} -${RAIL_WIDTH} ${TABLE_LENGTH} ${TABLE_WIDTH}")
             if s.free && setup {
                 v.class("editable")
                 v.on(web.POINTER_DOWN) { e => .Some(.Press(e)) }
@@ -60,11 +60,12 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
                     v.attr("d", "M${x} 131v4m0 -2H${end.x}m0 -2v4")
                 }
             }
+            let min_arrow_span = 14.0f64
             let a = shot.start
             for i in 0u64..shot.count() {
                 let b = shot.end(i)
                 v.el("path", class: "route") { v =>
-                    let mid = if (a.x - b.x).abs() + (a.y - b.y).abs() > 14.0 {
+                    let mid = if (a.x - b.x).abs() + (a.y - b.y).abs() > min_arrow_span {
                         "L${(a.x + b.x) / 2.0} ${(a.y + b.y) / 2.0}"
                     } else { "" }
                     v.attr("d", "M${a.x} ${a.y}${mid}L${b.x} ${b.y}")
@@ -79,9 +80,10 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
             }
             if setup {
                 let aim = if s.free { s.stroke.aim } else { 0.0 }
-                let offset = sidespin(s) * physics.RADIUS / 4.0
+                let offset = sidespin(s) * physics.RADIUS * physics.TIP_OFFSET_IN_RADII
+                let cue_gap = 0.75f64
                 v.el("g", class: "cue") { v =>
-                    v.attr("transform", "translate(${x} ${y}) rotate(${aim}) translate(${offset} ${physics.RADIUS + 0.75})")
+                    v.attr("transform", "translate(${x} ${y}) rotate(${aim}) translate(${offset} ${physics.RADIUS + cue_gap})")
                     v.el("path") { v => v.attr("d", "M-0.58 0H0.58L0.9 49H-0.9Z") }
                     v.el("path") { v => v.attr("d", "M-0.2 0V49") }
                     v.el("path") { v => v.attr("d", "M0 0V2.2") }

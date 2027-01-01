@@ -1,5 +1,7 @@
 namespace runout
 
+priv const TIP_STEP: f64 = 0.01
+
 priv fn toggle(mut v: web.View<Msg>, key: str, name: str, pressed: bool, action: Msg) {
     v.el("button", key: key) { v =>
         v.attr("type", "button")
@@ -23,11 +25,13 @@ priv fn quantity(value: f64, unit: str) -> str {
 priv fn gauge(mut v: web.View<Msg>, s: State) {
     let speed = if s.free { s.stroke.speed } else { physics.LAUNCH_SPEED }
     let height = if s.free { s.stroke.height } else { 0.0 }
+    let sweep_degrees = 280.0f64
+    let pace_degrees = speed * sweep_degrees / physics.MAX_SPEED
+    let percent_per_tip = 50.0 * physics.TIP_OFFSET_IN_RADII
     v.div(class: "gauge") { v =>
-        v.attr("style", "--pace:${speed * 280.0 / physics.MAX_SPEED}deg")
+        v.attr("style", "--sweep:${sweep_degrees}deg;--pace:${pace_degrees}deg")
         v.div(class: "face", decorative: true) { v =>
-            // Two tips are half a radius off centre.
-            v.attr("style", "--tip:${50.0 + sidespin(s) * 12.5}%;--height:${50.0 - height * 12.5}%")
+            v.attr("style", "--tip:${50.0 + sidespin(s) * percent_per_tip}%;--height:${50.0 - height * percent_per_tip}%")
         }
         v.span { v => v.text("${speed.to_u32()} cm/s") }
     }
@@ -62,13 +66,16 @@ priv fn slider(
 }
 
 priv fn free_controls(mut v: web.View<Msg>, cue: Stroke) {
+    let position_step = 1.0 / POSITION_STEPS_PER_CM
+    let aim_step = 1.0 / AIM_STEPS_PER_DEGREE
+    let min_speed = 10.0f64
     v.div(class: "settings") { v =>
-        slider(mut v, .X, "x", "X", cue.x, INSET, physics.LENGTH - INSET, 0.1, "${number(cue.x)} cm")
-        slider(mut v, .Y, "y", "Y", cue.y, INSET, physics.WIDTH - INSET, 0.1, "${number(cue.y)} cm")
-        slider(mut v, .Aim, "aim", "Aim", cue.aim, -180.0, 180.0, 0.1, "${number(cue.aim)}°")
-        slider(mut v, .Speed, "speed", "Speed", cue.speed, 10.0, physics.MAX_SPEED, 1.0, "${number(cue.speed)} cm/s")
-        slider(mut v, .Side, "side", "Side", cue.side, -2.0, 2.0, 0.01, quantity(cue.side, "tip"))
-        slider(mut v, .Height, "height", "Height", cue.height, -2.0, 2.0, 0.01, quantity(cue.height, "tip"))
+        slider(mut v, .X, "x", "X", cue.x, INSET, physics.LENGTH - INSET, position_step, "${number(cue.x)} cm")
+        slider(mut v, .Y, "y", "Y", cue.y, INSET, physics.WIDTH - INSET, position_step, "${number(cue.y)} cm")
+        slider(mut v, .Aim, "aim", "Aim", cue.aim, -180.0, 180.0, aim_step, "${number(cue.aim)}°")
+        slider(mut v, .Speed, "speed", "Speed", cue.speed, min_speed, physics.MAX_SPEED, 1.0, "${number(cue.speed)} cm/s")
+        slider(mut v, .Side, "side", "Side", cue.side, -physics.MAX_TIPS, physics.MAX_TIPS, TIP_STEP, quantity(cue.side, "tip"))
+        slider(mut v, .Height, "height", "Height", cue.height, -physics.MAX_TIPS, physics.MAX_TIPS, TIP_STEP, quantity(cue.height, "tip"))
     }
 }
 
@@ -93,7 +100,7 @@ priv fn side_button(mut v: web.View<Msg>, s: State, left: bool) {
 priv fn diamond_controls(mut v: web.View<Msg>, s: State, result: str) {
     v.div(class: "settings") { v =>
         v.div(class: "spin") { v =>
-            slider(mut v, .Tips, "spin", "Sidespin", s.tips, 0.0, 2.0, 0.01, quantity(s.tips, "tip"))
+            slider(mut v, .Tips, "spin", "Sidespin", s.tips, 0.0, physics.MAX_TIPS, TIP_STEP, quantity(s.tips, "tip"))
             v.div(class: "scale", role: "group", label: "Set sidespin in tips") { v =>
                 for (label, tips) in [("0", 0.0f64), ("½", 0.5), ("1", 1.0), ("1½", 1.5), ("2", 2.0)] {
                     v.button(label, label, .Adjust(.Tips, tips))

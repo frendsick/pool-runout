@@ -36,8 +36,9 @@ test "a ball aimed at the corner centre clips the near jaw from either rail" {
 test "a ball inside the mouth can rebound off a straight facing before it falls" {
     let corner = next_contact(Point { x: 4.8, y: 40.0 }, Point { x: 0.0, y: -1.0 })
     assert !corner.pocket && corner.distance > 39.0 && corner.distance < 40.0
-    assert (corner.normal.x + 0.8).abs() < 0.00001
-    assert (corner.normal.y - 0.6).abs() < 0.00001
+    let normal_tolerance = 0.00001f64
+    assert (corner.normal.x + 0.8).abs() < normal_tolerance
+    assert (corner.normal.y - 0.6).abs() < normal_tolerance
 
     let d = 0.5f64.sqrt()
     let side = next_contact(Point { x: 100.0, y: 29.2 }, Point { x: d, y: -d })

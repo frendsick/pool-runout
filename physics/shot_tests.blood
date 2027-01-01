@@ -42,7 +42,7 @@ priv fn side_offsets(aim: f64) -> (f64, f64) {
 
     // Compare the paths where they first reach the opposite long rail.
     for point in [running.end(1), plain.end(1), check.end(1)] {
-        assert (point.y - (WIDTH - RADIUS)).abs() < 0.00001
+        assert (point.y - (WIDTH - RADIUS)).abs() < POSITION_TOLERANCE_CM
     }
     (running.end(1).x - plain.end(1).x, plain.end(1).x - check.end(1).x)
 }

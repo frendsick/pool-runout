@@ -6,6 +6,8 @@ from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
+TIMEOUT_MS = 5000
+
 
 def load_offline(page, url):
     page.goto(url)
@@ -68,13 +70,15 @@ def aim_by_touch(page):
     assert table["height"] > table["width"]
     ball = page.locator(".ball").bounding_box()
     # Portrait rotates the table clockwise. Screen right points to the top cushion.
-    page.touchscreen.tap(ball["x"] + 60, ball["y"] + ball["height"] / 2)
+    aim_offset_px = 60
+    page.touchscreen.tap(ball["x"] + aim_offset_px, ball["y"] + ball["height"] / 2)
     assert abs(float(page.locator("#aim").input_value())) < 1
     page.get_by_role("button", name="Slow motion, quarter speed").tap()
     page.get_by_role("button", name="Play", exact=True).tap()
+    min_travel_px = 5
     page.wait_for_function(
-        "x => document.querySelector('.ball').getBoundingClientRect().x > x + 5",
-        arg=ball["x"],
+        "x => document.querySelector('.ball').getBoundingClientRect().x > x",
+        arg=ball["x"] + min_travel_px,
     )
     page.get_by_role("button", name="Pause").tap()
     expect(page.get_by_role("button", name="Resume")).to_be_in_viewport()
@@ -91,7 +95,7 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         with pw.chromium.launch() as browser:
             page = browser.new_page()
-            page.set_default_timeout(5000)
+            page.set_default_timeout(TIMEOUT_MS)
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 url = f"http://127.0.0.1:{server.server_port}/"
@@ -101,7 +105,7 @@ if __name__ == "__main__":
                 phone = browser.new_page(
                     viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
                 )
-                phone.set_default_timeout(5000)
+                phone.set_default_timeout(TIMEOUT_MS)
                 load_offline(phone, url)
                 aim_by_touch(phone)
             finally:
