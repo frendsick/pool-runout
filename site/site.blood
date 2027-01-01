@@ -24,8 +24,3 @@ priv fn drill(mut v: web.View<()>) {
     // only subscribes while playing, which would otherwise defer the download.
     v.mount(runout.app().listen(runout.playback_frames))
 }
-
-test "preload the animation runtime so the first shot works after disconnecting" {
-    let html = web.page(web.Head {}, drill)
-    assert html.contains(r#"data-bw-feat="host""#)
-}

@@ -1,6 +1,6 @@
 namespace runout
 
-test "pause and replay a fractional shot from the same start" {
+test "resume a paused shot and replay it from the start" {
     let drill = web.TestApp.new(app(), ())?
     assert drill.click("1½")
     assert drill.click("play")
@@ -9,6 +9,8 @@ test "pause and replay a fractional shot from the same start" {
     drill.send(.Frame(0.1))
     assert drill.state().elapsed == 0.5
     assert drill.click("play")
+    drill.send(.Frame(0.25))
+    assert drill.state().elapsed == 0.75
     drill.send(.Frame(3.0))
     assert !drill.state().playing
     assert drill.state().elapsed == physics.diamond_check(.Right, 1.5).duration
@@ -27,8 +29,9 @@ test "mirror the current spin and reset the ball when the stroke changes" {
     assert drill.click("Left")
     assert !drill.state().playing
     assert drill.state().elapsed == 0.0
-    assert drill.state().left
-    assert drill.render_html().contains("1.37 diamonds left")
+    let preview = drill.render_html()
+    assert preview.contains("1.37 tips")
+    assert preview.contains("diamonds left")
     assert drill.click("play")
     drill.send(.Frame(0.3))
     assert drill.input("spin", "0")

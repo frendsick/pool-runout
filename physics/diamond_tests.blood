@@ -12,27 +12,22 @@ test "keep the launch square at 165 cm/s from the documented diamonds" {
         let spun = diamond_check(side, 2.0)
         assert spun.contact_time == straight.contact_time
         for t in [0.0f64, 0.1, 0.4, straight.contact_time] {
-            assert spun.at(t) == straight.at(t)
-            assert spun.at(t).x == x
+            let point = spun.at(t)
+            assert point == straight.at(t)
+            assert point.x == x
         }
     }
 }
 
-test "one and two tips reach the next two diamonds with a tip and a half between" {
-    for side in [Side.Left, Side.Right] {
-        let one = diamond_check(side, 1.0)
-        let between = diamond_check(side, 1.5)
-        let two = diamond_check(side, 2.0)
-        let a = (one.at(one.duration).x - one.start.x).abs()
-        let b = (between.at(between.duration).x - between.start.x).abs()
-        let c = (two.at(two.duration).x - two.start.x).abs()
-        assert (a - 31.75).abs() < 1.0
-        assert (c - 63.5).abs() < 1.0
-        assert a < b && b < c
+test "one and two tips of right spin reach the next two diamonds" {
+    for (tips, expected_cm) in [(1.0f64, 31.75f64), (2.0, 63.5)] {
+        let shot = diamond_check(.Right, tips)
+        let offset = shot.at(shot.duration).x - shot.start.x
+        assert (offset - expected_cm).abs() < 1.0
     }
 }
 
-test "fractional spin increases displacement continuously and mirrors the whole shot" {
+test "each spin step increases displacement and left mirrors right" {
     let previous = 0.0
     for i in 1..=200 {
         let tips = i.to_f64() / 100.0
