@@ -19,26 +19,21 @@ body {
 
 main {
   display: grid;
-  gap: 20px;
+  gap: 18px;
   margin: 16px auto;
-  width: min(94vw, 1480px, calc((100svh - 220px) * 284 / 157));
+  width: min(94vw, 1480px, max(840px, calc((100svh - 232px) * 284 / 157)));
 }
 
-header, .side, .stroke, button, .reading, .scale {
+header, .switch, .playback, button, .reading, .scale {
   display: flex;
   align-items: center;
 }
 
 header, .controls { padding-inline: 8px }
-.wordmark { font-size: 1.65rem; font-weight: 750; letter-spacing: -.055em }
-h1 {
-  margin: 0 0 0 18px;
-  border-left: 1px solid #40505a;
-  padding-left: 18px;
-  font-size: 1.15rem;
-  font-weight: 550;
-  letter-spacing: -.025em;
-}
+header { justify-content: space-between }
+header .switch { order: 1 }
+.wordmark { margin: 0; font-size: 1.65rem; font-weight: 750; letter-spacing: -.055em }
+.hint { color: var(--muted); font-size: .9rem; margin: 0 }
 
 button {
   background: transparent;
@@ -55,18 +50,17 @@ button {
 }
 
 :focus-visible { outline: 3px solid white; outline-offset: 3px }
-.side {
-  margin-left: auto;
+.switch {
   padding: 3px;
   background: #0a1116;
   border: 1px solid #33414a;
   border-radius: 40px;
   color: var(--muted);
 }
-.side button { width: 100px; font-size: .9rem }
-.side button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shadow: inset 0 0 0 1px #529784 }
-.side button:hover { color: white }
-.side svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
+.switch button { padding: 0 20px; font-size: .9rem }
+button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shadow: inset 0 0 0 1px #529784 }
+.switch button:hover { color: white }
+.switch svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
 
 .table { aspect-ratio: 284 / 157; position: relative; width: 100% }
 .surface {
@@ -76,6 +70,8 @@ button {
   border-radius: 4.3% / 7.8%;
   box-shadow: 0 10px 24px #0007;
 }
+.editable { cursor: crosshair; touch-action: none }
+.editable .ball { cursor: grab }
 .route, #arrow path, .straight, .measure, .target {
   fill: none;
   stroke: white;
@@ -88,6 +84,7 @@ button {
 .straight { stroke-dasharray: .7 1.8; opacity: .58; stroke-width: .38 }
 .measure, .target { stroke: var(--mint); stroke-width: .6 }
 .target { fill: #003e4855 }
+.scratch { fill: #ffa97077; stroke: #ffc294; stroke-dasharray: 2 1 }
 .ball { fill: url(#ivory); filter: drop-shadow(0 .72px .55px #001427cf) }
 .cue { fill: #be8143; filter: drop-shadow(.3px 0 .4px #001728) }
 .cue path:nth-child(2) { stroke: #f6cf8b; stroke-width: .5 }
@@ -95,22 +92,31 @@ button {
 
 .controls {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: clamp(18px, 2.4vw, 44px);
+  gap: clamp(20px, 3vw, 44px);
 }
-.stroke { gap: inherit; min-width: 0 }
+.settings { display: grid; align-items: center; gap: 2px clamp(16px, 2.4vw, 42px) }
+.free .settings { grid-template: repeat(2, auto) / repeat(3, 1fr); grid-auto-flow: column }
+.drill .settings { grid-template-columns: 1fr auto }
+.mirror { display: grid; justify-items: center; gap: 10px }
+.offset { font-size: .86rem; text-align: center; width: 230px }
+.offset span { color: var(--muted); margin-right: 8px }
 .gauge {
-  width: 90px;
-  flex: none;
+  width: 96px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 30% 7.5%, white 3%, #0e1519 3.6% 4.6%, transparent 5%),
-    conic-gradient(from 220deg, var(--mint), #a4f653 115deg, #53616a 115deg 280deg, transparent 280deg);
+  background: conic-gradient(from 220deg, var(--mint), #a4f653 var(--pace), #53616a var(--pace) 280deg, transparent 280deg);
   display: grid;
   place-items: center;
   position: relative;
+}
+.gauge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 5%, white 3%, #0e1519 3.6% 4.6%, transparent 5%);
+  transform: rotate(calc(220deg + var(--pace)));
 }
 .gauge span {
   position: absolute;
@@ -134,7 +140,7 @@ button {
 .face::before { inset: 25%; border: 1px dashed #7b8b987d }
 .face::after {
   left: var(--tip);
-  top: 50%;
+  top: var(--height);
   transform: translate(-50%, -50%);
   width: 14%;
   height: 14%;
@@ -142,20 +148,20 @@ button {
   box-shadow: 0 0 0 1.5px #fff;
 }
 
-.spin { width: 100%; max-width: 340px; min-width: 0 }
+.slider { min-width: 0 }
 .reading, .scale { justify-content: space-between; font-size: .9rem; font-weight: 600 }
-.spin strong { color: var(--mint); font-weight: 650 }
-.spin input {
+.slider strong { color: var(--mint); font-weight: 650 }
+.slider input {
   display: block;
   width: 100%;
   margin: 0;
   appearance: none;
-  height: 36px;
+  height: 34px;
   cursor: pointer;
   border-radius: 6px;
   background: linear-gradient(to right, var(--mint) var(--amount), #63737f var(--amount)) center / calc(100% - 16px) 5px no-repeat;
 }
-.spin input::-webkit-slider-thumb {
+.slider input::-webkit-slider-thumb {
   appearance: none;
   width: 18px;
   height: 18px;
@@ -163,47 +169,58 @@ button {
   background: white;
   box-shadow: 0 1px 5px #0008;
 }
-.spin input::-moz-range-thumb { width: 18px; height: 18px; background: white; border: 0; border-radius: 50% }
-.spin input:focus-visible { outline: 2px solid white; outline-offset: -2px }
+.slider input::-moz-range-thumb { width: 18px; height: 18px; background: white; border: 0; border-radius: 50% }
+.slider input:focus-visible { outline: 2px solid white; outline-offset: -2px }
 .scale { color: var(--muted); font-size: .78rem; margin-inline: -5px }
 .scale button { min-height: 28px; width: 28px; padding: 0 }
 .scale button:hover, .scale button:focus-visible { background: #1b3934; color: var(--mint) }
-.play { width: 138px; height: 56px; color: #09241f; background: var(--mint) }
+.playback { gap: 10px }
+.playback button:not(.play) {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #53616a;
+  font-size: 1.1rem;
+}
+.playback button:not(.play):hover { border-color: var(--mint) }
+.playback svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round }
+.play { width: 132px; height: 56px; color: #09241f; background: var(--mint) }
 .play:hover { background: #8af8d7 }
 .play:active { background: #42d4a9 }
-.play svg { width: 23px; fill: currentColor; stroke-linejoin: round }
-.offset { margin-left: auto; text-align: right }
-.offset span { color: var(--muted); font-size: .84rem; font-weight: 500 }
-.offset strong { display: block; margin-top: 4px; font-size: 1.12rem; font-weight: 600; letter-spacing: -.02em }
+.play svg { width: 23px; fill: currentColor; stroke: none }
 
-@media (max-width: 790px), (max-height: 650px), (orientation: portrait) {
-  main { gap: 10px; margin: 8px auto; width: min(96vw, calc((100svh - 166px) * 284 / 157)) }
+@media (max-width: 1030px), (max-height: 700px), (orientation: portrait) {
+  main { gap: 10px; margin: 8px auto; width: min(96vw, max(650px, calc((100svh - 184px) * 284 / 157))) }
   header, .controls { padding-inline: 2px }
   .wordmark { font-size: 1.3rem }
-  h1 { font-size: .94rem; padding-left: 12px; margin-left: 12px }
-  .side button { width: 78px; min-height: 36px; font-size: .82rem; gap: 6px }
-  .side svg { width: 16px }
-  .controls { gap: 10px; grid-template-columns: 1fr auto 10rem }
-  .gauge { width: 68px }
-  .gauge span { font-size: .56rem }
+  .hint { font-size: .82rem }
+  .switch button { min-height: 36px; font-size: .82rem; gap: 5px; padding: 0 13px }
+  .switch svg { width: 16px }
+  .controls { gap: 14px }
+  .gauge { width: 72px }
+  .gauge span { font-size: .62rem }
   .face { box-shadow: 0 0 0 3px #0e1519 }
+  .playback { gap: 6px }
+  .playback button:not(.play) { width: 44px; height: 44px; font-size: .95rem }
   .play { width: 108px; height: 48px; font-size: .9rem; gap: 4px }
-  .play svg { width: 19px }
-  .reading, .offset span { font-size: .8rem }
-  .offset strong { font-size: .92rem }
+  .playback svg { width: 19px }
+  .reading, .offset { font-size: .8rem }
+  .settings { column-gap: 14px }
+  .slider input { height: 30px }
 }
 
 @media (orientation: portrait) {
-  main { width: min(93vw, 650px); gap: 14px; margin: 12px auto }
-  header { display: grid; grid-template-columns: 1fr auto }
-  h1 { padding: 0; margin: 0; border: 0; font-size: .86rem; color: var(--muted) }
-  .side { grid-column: 2; grid-row: 1 / 3 }
-  .side button { min-height: 40px }
-  .controls { grid-template-columns: 1fr auto; gap: 10px 16px }
-  .spin { max-width: none }
-  .offset { grid-column: 1 / -1; grid-row: 1; margin: 0; text-align: center }
-  .offset strong { display: inline; margin-left: 8px }
-  .table { width: min(100%, max(170px, calc((100svh - 216px) * 157 / 284))); margin: auto; aspect-ratio: 157 / 284 }
+  main { width: min(94vw, 650px) }
+  header { flex-wrap: wrap; row-gap: 6px }
+  .hint { order: 1; width: 100%; text-align: center }
+  .controls { grid-template-columns: auto 1fr; gap: 8px }
+  .settings { grid-column: 1 / -1; grid-row: 1 }
+  .playback { justify-self: end; gap: clamp(6px, 3vw, 20px) }
+  .mirror { gap: 5px }
+  .offset { width: 150px }
+  .offset span { display: block; margin: 0 }
+  .reading { font-size: clamp(.68rem, 3.1vw, .85rem) }
+  .drill { --panel: 248px }
+  .table { width: min(100%, max(100px, calc((100svh - var(--panel, 294px)) * 157 / 284))); margin: auto; aspect-ratio: 157 / 284 }
   .surface {
     width: calc(100% * 284 / 157);
     position: absolute;
@@ -214,29 +231,44 @@ button {
   }
 }
 
-@media (max-width: 375px) {
-  .controls { column-gap: 9px }
-  .side button { width: 68px }
-  .play { width: 88px }
-  .gauge { width: 60px }
-  .reading { font-size: .74rem }
+@media (max-width: 385px) {
+  .free { --panel: 278px }
+  .wordmark { font-size: 1.13rem }
+  .switch button { padding: 0 10px; font-size: .77rem }
+  .settings { column-gap: 9px }
+  .play { width: 95px }
+  .gauge { width: 64px }
+  .gauge span { font-size: .57rem }
+  .offset { width: 136px }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and ((max-height: 550px) or (max-width: 700px)) {
   main {
-    width: min(96vw, calc((100svh - 74px) * 284 / 157 + 188px));
-    grid-template-columns: minmax(0, 1fr) 164px;
+    width: min(96vw, calc((100svh - 74px) * 284 / 157 + 254px));
+    grid-template-columns: 1fr 234px;
     align-items: center;
-    column-gap: 24px;
+    column-gap: 20px;
   }
   header { grid-column: 1 / -1 }
-  .controls { display: flex; flex-direction: column; gap: clamp(3px, 10svh - 29px, 24px) }
-  .stroke { display: contents }
-  .offset { margin: 0; text-align: center }
-  .play { order: 1; width: 100% }
+  .hint { font-size: .72rem }
+  .controls { display: flex; flex-direction: column; gap: clamp(2px, 10svh - 30px, 14px) }
+  .settings { order: 1; width: 100% }
+  .free .settings { grid-template: repeat(3, auto) / repeat(2, 1fr); grid-auto-flow: row }
+  .drill .settings { display: flex; flex-direction: column-reverse; gap: 2px }
+  .playback { order: 2 }
+  .spin { width: 100% }
+  .reading { font-size: .72rem }
+  .slider input { height: 24px }
+  .mirror { gap: 3px }
+  .gauge { width: 64px }
+  .gauge span { font-size: .57rem }
+}
+
+@media (orientation: landscape) and (max-height: 595px) and (min-height: 551px) {
+  .reading { font-size: .73rem }
 }
 
 @media (forced-colors: active) {
-  .side button[aria-pressed="true"] { outline: 2px solid Highlight }
-  .spin input { appearance: auto }
+  button[aria-pressed="true"] { outline: 2px solid Highlight }
+  .slider input { appearance: auto }
 }

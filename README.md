@@ -8,7 +8,17 @@ Select Right and play a shot with one tip of sidespin. Try two tips, then select
 
 Drag the slider or use the arrow keys to adjust sidespin in hundredths of a tip. Each change resets the cue ball. The aim stays square to the cushion and the launch speed stays at 165 cm/s. Playback ends at the opposite rail so you can compare the contact point with the diamonds.
 
-### Run locally
+## Set up a free shot
+
+Select Free shot. Drag the cue ball into position, then tap or click the cloth to aim. You can also use the arrow keys on each slider. X and Y follow the [table coordinates](docs/PHYSICS.md#setting-up-the-shots) even when the table turns on a phone. At 0° the cue points towards the top long rail. Positive angles turn clockwise.
+
+Set the launch speed in cm/s. Side and Height move the tip mark in fractions of a tip. Positive values move it right and up, respectively. The gauge and tip mark show the initial stroke throughout playback.
+
+The white line follows the centre of the ball. A green ring marks where it stops. An orange ring marks a scratch. Try a shot from X 77 cm and Y 58 cm at 100 cm/s with both spin sliders at zero. Aim at 38° and the ball clips the near jaw of the top side pocket. At 41° it clears the jaw and drops in.
+
+Select ¼× for slow motion. You can change playback speed while the ball moves. Pause and resume to inspect a rebound, or select Restore starting position to keep the stroke and change one setting. Replay repeats the shot from the start.
+
+## Run locally
 
 Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) and put Clang and `wasm-ld` on your `PATH`. From the repository root, build the [blood-web CLI](https://github.com/anomalyco/blood-web/tree/3d09b9d3a2099c84f9745422fa05c2d1a091cdfa/pkg/web/cli) and fetch the dependencies while online.
 
@@ -30,15 +40,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory target/dist
 
 To play on a phone on the same trusted network, replace `127.0.0.1` in the command and URL with the computer's local IP address. Once the page loads, you can disconnect and keep playing. Reconnect to the server to reload it.
 
-### Test the shot
+## Test the shot
 
-Run `blood test physics --engine native` to check the shot without a browser. The model uses the [first two reference shots](docs/references/diamond-check.mp4) to estimate the rebound speed and angle for this setup.
+Run `blood test physics --engine native` to check the shot without a browser. The [first two reference shots](docs/references/diamond-check.mp4) give the rebound speed and angle for the square approach. Angled rebounds and spin loss are estimates. The model assumes the ball rolls immediately after each rebound.
 
 Run `blood test --engine native` to include the controls. See [Testing Runout](docs/TESTING.md) for the offline browser test and guidance on which tests to keep.
 
 ## Next single shots
 
-Let the player place the cue ball, optionally add an object ball, aim, set speed and spin, and play. Restore the starting positions on replay so the player can change one thing at a time. Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion.
+Add an optional object ball to compare stun, follow, and draw. Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion.
 
 ## First pattern
 

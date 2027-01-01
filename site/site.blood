@@ -9,17 +9,17 @@ pub fn main() fails { std.sys.IoError } {
         site.check_html = true
         let css = site.add_asset("style.css", "site/style.css")?
         let head = web.Head {
-            title: "Diamond check | Runout"
+            title: "Shot playground | Runout"
             color_scheme: "dark"
             theme_color: "#0c1216"
             styles: [css]
         }
-        site.add_page("/", head, drill)
+        site.add_page("/", head, playground)
         std.sys.Stdio.write_out(site.build()?.format_table())?
     }
 }
 
-priv fn drill(mut v: web.View<()>) {
+priv fn playground(mut v: web.View<()>) {
     // Let blood-web discover the frame subscription at build time. The browser
     // only subscribes while playing, which would otherwise defer the download.
     v.mount(runout.app().listen(runout.playback_frames))

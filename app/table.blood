@@ -34,40 +34,65 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
     let x = shot.start.x
     let y = shot.start.y
     let ball = shot.at(s.elapsed)
-    let label = "Square rebound to the opposite rail, ${result}."
+    let setup = s.elapsed == 0.0 && !s.playing
+    let label = if s.free {
+        "${result} at ${number(end.x)}, ${number(end.y)} cm"
+    } else {
+        "Square rebound to the opposite rail, ${result}."
+    }
     v.div(class: "table") { v =>
         v.el("svg", class: "surface", role: "img", label: label) { v =>
-            // The overlay and table.svg share centimetres, with 15 cm of rail on each edge.
             v.attr("viewBox", "-15 -15 ${physics.LENGTH + 30.0} ${physics.WIDTH + 30.0}")
+            if s.free && setup {
+                v.class("editable")
+                v.on(web.POINTER_DOWN) { e => .Some(.Press(e)) }
+                v.on(web.POINTER_MOVE) { e =>
+                    if s.pointer == e.pointer_id { .Some(.Drag(e)) } else { .None }
+                }
+                v.on(web.POINTER_UP) { e => .Some(.Release(e.pointer_id)) }
+                v.on(web.POINTER_CANCEL) { e => .Some(.Release(e.pointer_id)) }
+                v.on(web.LOST_POINTER_CAPTURE) { e => .Some(.Release(e.pointer_id)) }
+            }
             definitions(mut v)
-            v.el("path", class: "straight") { v => v.attr("d", "M${x} ${y}V${end.y}") }
-            v.el("path", class: "route") { v =>
-                v.attr("d", "M${x} ${y}V50V${physics.RADIUS}")
+            if !s.free {
+                v.el("path", class: "straight") { v => v.attr("d", "M${x} ${y}V${end.y}") }
+                v.el("path", class: "measure") { v =>
+                    v.attr("d", "M${x} 131v4m0 -2H${end.x}m0 -2v4")
+                }
             }
-            v.el("path", class: "route") { v =>
-                v.attr("d", "M${x} ${physics.RADIUS}L${(x + end.x) / 2.0} ${physics.WIDTH / 2.0}L${end.x} ${end.y}")
-            }
-            v.el("path", class: "measure") { v =>
-                v.attr("d", "M${x} 131v4m0 -2H${end.x}m0 -2v4")
+            let a = shot.start
+            for i in 0u64..shot.count() {
+                let b = shot.end(i)
+                v.el("path", class: "route") { v =>
+                    let mid = if (a.x - b.x).abs() + (a.y - b.y).abs() > 14.0 {
+                        "L${(a.x + b.x) / 2.0} ${(a.y + b.y) / 2.0}"
+                    } else { "" }
+                    v.attr("d", "M${a.x} ${a.y}${mid}L${b.x} ${b.y}")
+                }
+                a = b
             }
             v.el("circle", class: "target") { v =>
+                if shot.pocketed { v.class("scratch") }
                 v.attr("cx", "${end.x}")
                 v.attr("cy", "${end.y}")
                 v.attr("r", "${physics.RADIUS}")
             }
-            if s.elapsed == 0.0 {
-                let cue_x = x + tip_offset(s) * physics.RADIUS
+            if setup {
+                let aim = if s.free { s.stroke.aim } else { 0.0 }
+                let offset = sidespin(s) * physics.RADIUS / 4.0
                 v.el("g", class: "cue") { v =>
-                    v.attr("transform", "translate(${cue_x} ${y + physics.RADIUS + 0.75})")
+                    v.attr("transform", "translate(${x} ${y}) rotate(${aim}) translate(${offset} ${physics.RADIUS + 0.75})")
                     v.el("path") { v => v.attr("d", "M-0.58 0H0.58L0.9 49H-0.9Z") }
                     v.el("path") { v => v.attr("d", "M-0.2 0V49") }
                     v.el("path") { v => v.attr("d", "M0 0V2.2") }
                 }
             }
-            v.el("circle", class: "ball") { v =>
-                v.attr("cx", "${ball.x}")
-                v.attr("cy", "${ball.y}")
-                v.attr("r", "${physics.RADIUS}")
+            if !shot.pocketed || s.elapsed < shot.duration {
+                v.el("circle", class: "ball") { v =>
+                    v.attr("cx", "${ball.x}")
+                    v.attr("cy", "${ball.y}")
+                    v.attr("r", "${physics.RADIUS}")
+                }
             }
         }
     }
