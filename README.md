@@ -32,7 +32,9 @@ To play on a phone on the same trusted network, replace `127.0.0.1` in the comma
 
 ### Test the shot
 
-Run `blood test physics --engine native` to check the shot without a browser. The model uses the [first two reference shots](docs/references/diamond-check.mp4) to estimate the rebound speed and angle for this setup. Run `blood test --engine native` to include the controls and check that the page preloads the animation runtime.
+Run `blood test physics --engine native` to check the shot without a browser. The model uses the [first two reference shots](docs/references/diamond-check.mp4) to estimate the rebound speed and angle for this setup.
+
+Run `blood test --engine native` to include the controls. See [Testing Runout](docs/TESTING.md) for the offline browser test and guidance on which tests to keep.
 
 ## Next single shots
 
