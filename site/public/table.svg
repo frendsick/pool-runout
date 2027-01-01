@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 284 157">
+  <defs>
+    <radialGradient id="cloth" r="73%">
+      <stop stop-color="#1689d2"/>
+      <stop offset=".76" stop-color="#0e78c0"/>
+      <stop offset="1" stop-color="#0968ac"/>
+    </radialGradient>
+    <linearGradient id="rail" x2="0" y2="1">
+      <stop stop-color="#1b222a"/>
+      <stop offset=".14" stop-color="#404c58"/>
+      <stop offset=".26" stop-color="#35404b"/>
+      <stop offset=".88" stop-color="#192129"/>
+      <stop offset="1" stop-color="#10161d"/>
+    </linearGradient>
+    <linearGradient id="rubber" x2="0" y2="1">
+      <stop stop-color="#063566"/>
+      <stop offset=".27" stop-color="#0a579a"/>
+      <stop offset=".85" stop-color="#268fd5"/>
+      <stop offset="1" stop-color="#55b5ef"/>
+    </linearGradient>
+    <radialGradient id="pocket">
+      <stop offset=".55" stop-color="#020508"/>
+      <stop offset=".8" stop-color="#030609"/>
+      <stop offset="1" stop-color="#0e141b"/>
+    </radialGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.7" numOctaves="3" seed="12"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <filter id="blur" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="1.7"/>
+    </filter>
+    <path id="diamond" fill="#e1e9ed" d="M0 -10.6l.9 1.55L0 -7.5l-.9 -1.55Z"/>
+    <g id="sights">
+      <use href="#diamond" x="31.75"/>
+      <use href="#diamond" x="63.5"/>
+      <use href="#diamond" x="95.25"/>
+    </g>
+    <g id="short">
+      <path d="M8.2 -13.6H118.8V-4H8.2Z" fill="url(#rail)" stroke="#0a1119" stroke-width=".4"/>
+      <use href="#sights"/>
+      <path fill="url(#rubber)" d="M4.6 -4.5H122.4L119.5 -.6Q119 0 118.2 0H8.8Q8 0 7.5 -.6Z"/>
+    </g>
+    <g id="half">
+      <path d="M8.2 -13.6H118.4V-4H8.2Z" fill="url(#rail)" stroke="#0a1119" stroke-width=".4"/>
+      <use href="#sights"/>
+      <path fill="url(#rubber)" d="M4.6 -4.5H118.4L120.1 -.9Q120.45 0 119.5 0H8.8Q8 0 7.5 -.6Z"/>
+    </g>
+    <g id="long">
+      <rect x="118.2" y="-13.7" width="17.6" height="13.7" rx="4" fill="#161e26" stroke="#080f17" stroke-width=".4"/>
+      <path d="M118 -4.5H136L134.1 0H119.9Z" fill="#060a0e"/>
+      <circle cx="127" cy="-5.9" r="6" fill="url(#pocket)"/>
+      <use href="#half"/>
+      <use href="#half" transform="translate(254 0) scale(-1 1)"/>
+    </g>
+    <g id="corner">
+      <circle cx="-2.1" cy="-2.1" r="7.6" fill="#10171e" stroke="#445363" stroke-width=".23"/>
+      <path d="M-5 4.9 4.9 -5 7.9 -.2 -.2 7.9Z" fill="#05090e"/>
+      <circle cx="-2.1" cy="-2.1" r="6.3" fill="url(#pocket)"/>
+    </g>
+  </defs>
+  <rect x="-14.6" y="-14.6" width="283.2" height="156.2" rx="12" fill="#0b1016" stroke="#455361" stroke-width=".6"/>
+  <rect x="-13.8" y="-13.8" width="281.6" height="154.6" rx="11.2" fill="#1b222b"/>
+  <rect x="0" y="0" width="254" height="127" fill="url(#cloth)"/>
+  <rect width="254" height="127" filter="url(#grain)" opacity=".15"/>
+  <rect width="254" height="127" fill="none" stroke="#001934" stroke-width="2.9" opacity=".8" filter="url(#blur)"/>
+  <use href="#long"/>
+  <use href="#long" transform="translate(0 127) scale(1 -1)"/>
+  <use href="#short" transform="translate(254 0) rotate(90)"/>
+  <use href="#short" transform="translate(0 127) rotate(-90)"/>
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(254 0) rotate(90)"/>
+  <use href="#corner" transform="translate(254 127) rotate(180)"/>
+  <use href="#corner" transform="translate(0 127) rotate(-90)"/>
+</svg>

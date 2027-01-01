@@ -2,13 +2,41 @@
 
 Runout is a personal 9-ball pattern solver for the browser. The goal is to open a random layout and watch one recommended runout, shot by shot. The choice of route depends on [how I play](docs/PLAYER.md).
 
-This repository contains the project brief and a [guide to the visual references](docs/references/README.md).
+## Play the diamond check
 
-## First experiment in Blood
+Select Right and play a shot with one tip of sidespin. Try two tips, then select 1½ on the scale and play again. The cue ball should reach the opposite rail between the first two points. Select Left to mirror the [drill](docs/PHYSICS.md#sidespin-at-a-cushion).
 
-Use [Blood](https://github.com/anomalyco/blood) to simulate a single shot in an offline browser. Let the player place the cue ball, optionally add an object ball, aim, set speed and spin, and play. Restore the starting positions on replay so the player can change one thing at a time.
+Drag the slider or use the arrow keys to adjust sidespin in hundredths of a tip. Each change resets the cue ball. The aim stays square to the cushion and the launch speed stays at 165 cm/s. Playback ends at the opposite rail so you can compare the contact point with the diamonds.
 
-Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion. Try one tip of right spin, then two. Keep the aim and speed fixed. With a tip and a half, the cue ball should reach the opposite rail between the previous two points.
+### Run locally
+
+Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) and put Clang and `wasm-ld` on your `PATH`. From the repository root, build the [blood-web CLI](https://github.com/anomalyco/blood-web/tree/3d09b9d3a2099c84f9745422fa05c2d1a091cdfa/pkg/web/cli) and fetch the dependencies while online.
+
+```sh
+git clone https://github.com/anomalyco/blood-web.git target/blood-web-src
+git -C target/blood-web-src checkout --detach 3d09b9d3a2099c84f9745422fa05c2d1a091cdfa
+(cd target/blood-web-src && blood build web.cli.main --release -o ../blood-web)
+blood pkg fetch
+```
+
+Run `./target/blood-web dev` and open [Runout](http://127.0.0.1:3000/). The local server works without internet access.
+
+For a [static build](http://127.0.0.1:8000/), serve `target/dist` with Python 3.
+
+```sh
+./target/blood-web build
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/dist
+```
+
+To play on a phone on the same trusted network, replace `127.0.0.1` in the command and URL with the computer's local IP address. Once the page loads, you can disconnect and keep playing. Reconnect to the server to reload it.
+
+### Test the shot
+
+Run `blood test physics --engine native` to check the shot without a browser. The model uses the [first two reference shots](docs/references/diamond-check.mp4) to estimate the rebound speed and angle for this setup. Run `blood test --engine native` to include the controls and check that the page preloads the animation runtime.
+
+## Next single shots
+
+Let the player place the cue ball, optionally add an object ball, aim, set speed and spin, and play. Restore the starting positions on replay so the player can change one thing at a time. Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion.
 
 ## First pattern
 
@@ -22,3 +50,4 @@ Once the motion feels right, let the solver choose a 7–8–9 runout. Play each
 - [Shot motion](docs/PHYSICS.md) gives reference shots for judging playback.
 - [Scenarios](docs/SCENARIOS.md) test how the pattern should change with the layout.
 - [Design](docs/DESIGN.md) describes what needs to be visible on a desktop or phone.
+- [Visual references](docs/references/README.md) show the table, controls, and shot playback.

@@ -1,0 +1,31 @@
+namespace runout.site
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let site = web.build.Site.new(if args.len() > 0 { args[0] } else { "target/dist" })
+        site.islands_dir = std.sys.Env.var_non_empty("BW_ISLANDS_DIR") ?? "target"
+        site.public_dir = "site/public"
+        site.check_html = true
+        let css = site.add_asset("style.css", "site/style.css")?
+        let head = web.Head {
+            title: "Diamond check | Runout"
+            color_scheme: "dark"
+            theme_color: "#0c1216"
+            styles: [css]
+        }
+        site.add_page("/", head, drill)
+        std.sys.Stdio.write_out(site.build()?.format_table())?
+    }
+}
+
+priv fn drill(mut v: web.View<()>) {
+    // Let blood-web discover the frame subscription at build time. The browser
+    // only subscribes while playing, which would otherwise defer the download.
+    v.mount(runout.app().listen(runout.playback_frames))
+}
+
+test "preload the animation runtime so the first shot works after disconnecting" {
+    let html = web.page(web.Head {}, drill)
+    assert html.contains(r#"data-bw-feat="host""#)
+}

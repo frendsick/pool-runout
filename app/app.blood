@@ -1,0 +1,175 @@
+namespace runout
+
+@derive(Copy, Default, web.Wire)
+pub struct State {
+    pub left: bool = false
+    pub tips: f64 = 1.0
+    pub elapsed: f64 = 0.0
+    pub playing: bool = false
+}
+
+@derive(Copy)
+pub enum Msg {
+    Side(bool)
+    Spin(f64)
+    PlayPause
+    Frame(f64)
+}
+
+priv fn State.shot(s: State) -> physics.Shot {
+    physics.diamond_check(if s.left { .Left } else { .Right }, s.tips)
+}
+
+// On both views of the ball, two tips are half a radius off centre.
+priv fn tip_offset(s: State) -> f64 {
+    let tips = if s.left { -s.tips } else { s.tips }
+    tips / 4.0
+}
+
+priv fn on(mut s: State, move msg: Msg, mut _cmds: web.Cmds<Msg>) {
+    match msg {
+        .Side(left) => if left != s.left {
+            s = State { left, tips: s.tips }
+        },
+        .Spin(tips) => if tips != s.tips {
+            s = State { left: s.left, tips }
+        },
+        .PlayPause => {
+            if s.elapsed >= s.shot().duration { s.elapsed = 0.0 }
+            s.playing = !s.playing
+        },
+        .Frame(dt) => if s.playing {
+            let duration = s.shot().duration
+            s.elapsed = std.f64.min(s.elapsed + dt, duration)
+            s.playing = s.elapsed < duration
+        },
+    }
+}
+
+pub fn playback_frames(_s: State, mut sub: web.Subs<Msg>) {
+    sub.animation_frame { frame => .Frame(frame.dt_ms.to_f64() / 1000.0) }
+}
+
+priv fn listen(s: State, mut sub: web.Subs<Msg>) {
+    if s.playing { playback_frames(s, mut sub) }
+}
+
+priv fn side_button(mut v: web.View<Msg>, s: State, left: bool) {
+    let name = if left { "Left" } else { "Right" }
+    let label = "${name} spin"
+    v.el("button", key: name, label: label) { v =>
+        v.attr("type", "button")
+        v.attr("aria-pressed", if s.left == left { "true" } else { "false" })
+        v.on_click(.Side(left))
+        v.el("svg", decorative: true) { v =>
+            v.attr("viewBox", "0 0 24 24")
+            v.el("path") { v =>
+                if left { v.attr("transform", "translate(24 0) scale(-1 1)") }
+                v.attr("d", "M3 19 10 5 21 19 M14 18 21 19 22 12")
+            }
+        }
+        v.text(name)
+    }
+}
+
+priv fn quantity(value: f64, unit: str) -> str {
+    let rounded = (value * 100.0).round() / 100.0
+    let number = ""
+    std.text.push_f64_trimmed(mut number, rounded, 2)
+    if rounded == 1.0 { "${number} ${unit}" } else { "${number} ${unit}s" }
+}
+
+priv fn spin_control(mut v: web.View<Msg>, s: State) {
+    let value = quantity(s.tips, "tip")
+    v.div(class: "gauge") { v =>
+        v.div(class: "face", decorative: true) { v =>
+            v.attr("style", "--tip:${50.0 + tip_offset(s) * 50.0}%")
+        }
+        v.span { v => v.text("${physics.LAUNCH_SPEED.to_u32()} cm/s") }
+    }
+    v.div(class: "spin") { v =>
+        v.div(class: "reading") { v =>
+            v.label { v =>
+                v.attr("for", "spin")
+                v.text("Sidespin")
+            }
+            v.tag("strong") { v => v.text(value) }
+        }
+        v.el("input", id: "spin", key: "spin") { v =>
+            v.attr("type", "range")
+            v.attr("min", "0")
+            v.attr("max", "2")
+            v.attr("step", "0.01")
+            v.attr("aria-valuetext", value)
+            v.attr("style", "--amount:${s.tips * 50.0}%")
+            v.value("${s.tips}")
+            v.on(web.INPUT) { e =>
+                let tips = std.num.parse_f64(e.value) ?? -1.0
+                if tips >= 0.0 && tips <= 2.0 { .Some(.Spin(tips)) } else { .None }
+            }
+        }
+        v.div(class: "scale", role: "group", label: "Set sidespin in tips") { v =>
+            for (label, tips) in [("0", 0.0f64), ("½", 0.5), ("1", 1.0), ("1½", 1.5), ("2", 2.0)] {
+                v.button(label, label, .Spin(tips))
+            }
+        }
+    }
+}
+
+priv fn playback(mut v: web.View<Msg>, s: State, duration: f64) {
+    let done = s.elapsed >= duration
+    let action = if s.playing { "Pause" } else if done { "Replay" }
+        else if s.elapsed > 0.0 { "Resume" } else { "Play" }
+    v.el("button", class: "play", key: "play") { v =>
+        v.attr("type", "button")
+        v.on_click(.PlayPause)
+        v.el("svg", decorative: true) { v =>
+            v.attr("viewBox", "0 0 24 24")
+            v.el("path") { v =>
+                if s.playing {
+                    v.attr("d", "M5 4h5v16H5zM14 4h5v16h-5z")
+                } else if done {
+                    v.attr("fill", "none")
+                    v.attr("stroke", "currentColor")
+                    v.attr("stroke-width", "2.5")
+                    v.attr("d", "M4 10a8 8 0 1 1 1 7M4 3v7h7")
+                } else {
+                    v.attr("d", "M6 4Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z")
+                }
+            }
+        }
+        v.text(action)
+    }
+}
+
+priv fn draw(s: State, mut v: web.View<Msg>) {
+    let shot = s.shot()
+    let end = shot.at(shot.duration)
+    let offset = (end.x - shot.start.x).abs() / physics.DIAMOND
+    let distance = quantity(offset, "diamond")
+    let direction = if s.left { "left" } else { "right" }
+    let result = if s.tips == 0.0 { "Straight back" } else { "${distance} ${direction}" }
+    v.main { v =>
+        v.header { v =>
+            v.cls_text("span", "wordmark", "Runout")
+            v.h1 { v => v.text("Diamond check") }
+            v.div(class: "side", role: "group", label: "Spin direction") { v =>
+                side_button(mut v, s, true)
+                side_button(mut v, s, false)
+            }
+        }
+        table(mut v, s, shot, end, result)
+        v.div(class: "controls") { v =>
+            v.div(class: "stroke") { v => spin_control(mut v, s) }
+            playback(mut v, s, shot.duration)
+            v.div(class: "offset", role: "status") { v =>
+                v.span { v => v.text("Opposite rail") }
+                v.tag("strong") { v => v.text(result) }
+            }
+        }
+    }
+}
+
+pub fn app() -> web.App<State, Msg> {
+    web.App.new("runout", draw, on).listen(listen)
+}
