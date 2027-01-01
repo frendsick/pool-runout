@@ -47,7 +47,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
                 v.class("editable")
                 v.on(web.POINTER_DOWN) { e => .Some(.Press(e)) }
                 v.on(web.POINTER_MOVE) { e =>
-                    if s.pointer == e.pointer_id { .Some(.Drag(e)) } else { .None }
+                    if s.pointer == .Some(e.pointer_id) { .Some(.Drag(e)) } else { .None }
                 }
                 v.on(web.POINTER_UP) { e => .Some(.Release(e.pointer_id)) }
                 v.on(web.POINTER_CANCEL) { e => .Some(.Release(e.pointer_id)) }

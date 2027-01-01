@@ -94,3 +94,32 @@ test "only a valid change to a shot interrupts playback" {
     assert !player.state().playing && player.state().elapsed == 0.0
     assert player.state().stroke == Stroke { height: -1.25 }
 }
+
+test "only the pointer that started a drag can move the ball or release it" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("free")
+    let stroke = player.state().stroke
+    // The full ID range must be distinct from the absence of an active pointer.
+    let drag = web.PointerEvent {
+        pointer_id: -1i32, width: TABLE_LENGTH.to_f32(), height: TABLE_WIDTH.to_f32(),
+        local_x: (TABLE_LENGTH / 2.0).to_f32(), local_y: (TABLE_WIDTH / 2.0).to_f32(),
+    }
+    player.send(.Drag(drag))
+    assert player.state().stroke == stroke
+
+    let press = drag
+    press.local_x = (stroke.x + RAIL_WIDTH).to_f32()
+    press.local_y = (stroke.y + RAIL_WIDTH).to_f32()
+    player.send(.Press(press))
+    let other = drag
+    other.pointer_id = 0
+    player.send(.Press(other))
+    player.send(.Drag(other))
+    player.send(.Release(other.pointer_id))
+    assert player.state().stroke == stroke
+    player.send(.Drag(drag))
+    assert player.state().stroke == Stroke { x: 127.0, y: 63.5 }
+    player.send(.Release(drag.pointer_id))
+    player.send(.Drag(press))
+    assert player.state().stroke == Stroke { x: 127.0, y: 63.5 }
+}

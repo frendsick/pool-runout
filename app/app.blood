@@ -8,7 +8,6 @@ priv const TABLE_WIDTH: f64 = physics.WIDTH + 2.0 * RAIL_WIDTH
 priv const POSITION_STEPS_PER_CM: f64 = 10.0
 priv const AIM_STEPS_PER_DEGREE: f64 = 10.0
 priv const SLOW_MOTION_RATE: f64 = 0.25
-priv const NO_POINTER: i32 = -1
 
 // Round the ball radius up to the nearest position step for both sliders and dragging.
 priv const INSET: f64 = 2.9
@@ -32,7 +31,7 @@ pub struct State {
     pub elapsed: f64 = 0.0
     pub playing: bool = false
     pub slow: bool = false
-    pub pointer: i32 = NO_POINTER
+    pub pointer: Option<i32> = .None
     pub moving_ball: bool = false
 }
 
@@ -66,7 +65,7 @@ priv fn sidespin(s: State) -> f64 {
 priv fn State.restore(mut s: State) {
     s.playing = false
     s.elapsed = 0.0
-    s.pointer = NO_POINTER
+    s.pointer = .None
 }
 
 // The SVG turns clockwise on portrait screens.
@@ -121,17 +120,17 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             }
             if previous != s.stroke || tips != s.tips { s.restore() }
         },
-        .Press(e) => if s.pointer == NO_POINTER && e.button == 0 {
-            s.pointer = e.pointer_id
+        .Press(e) => if s.pointer is .None && e.button == 0 {
+            s.pointer = .Some(e.pointer_id)
             cmds.set_pointer_capture(.Select(".surface"), e.pointer_id)
             point_at(mut s, e, true)
         },
-        .Drag(e) => if s.pointer == e.pointer_id { point_at(mut s, e, false) },
-        .Release(id) => if s.pointer == id { s.pointer = NO_POINTER },
+        .Drag(e) => if s.pointer == .Some(e.pointer_id) { point_at(mut s, e, false) },
+        .Release(id) => if s.pointer == .Some(id) { s.pointer = .None },
         .Restore => s.restore(),
         .Slow => s.slow = !s.slow,
         .PlayPause => {
-            s.pointer = NO_POINTER
+            s.pointer = .None
             if s.elapsed >= s.shot().duration { s.elapsed = 0.0 }
             s.playing = !s.playing
         },
