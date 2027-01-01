@@ -1,0 +1,48 @@
+namespace runout
+
+test "pause and replay a fractional shot from the same start" {
+    let drill = web.TestApp.new(app(), ())?
+    assert drill.click("1½")
+    assert drill.click("play")
+    drill.send(.Frame(0.5))
+    assert drill.click("play")
+    drill.send(.Frame(0.1))
+    assert drill.state().elapsed == 0.5
+    assert drill.click("play")
+    drill.send(.Frame(3.0))
+    assert !drill.state().playing
+    assert drill.state().elapsed == physics.diamond_check(.Right, 1.5).duration
+    assert drill.render_html().contains("1.5 diamonds right")
+    assert drill.click("play")
+    assert drill.state().playing
+    assert drill.state().elapsed == 0.0
+    assert drill.state().tips == 1.5
+}
+
+test "mirror the current spin and reset the ball when the stroke changes" {
+    let drill = web.TestApp.new(app(), ())?
+    assert drill.input("spin", "1.37")
+    assert drill.click("play")
+    drill.send(.Frame(0.2))
+    assert drill.click("Left")
+    assert !drill.state().playing
+    assert drill.state().elapsed == 0.0
+    assert drill.state().left
+    assert drill.render_html().contains("1.37 diamonds left")
+    assert drill.click("play")
+    drill.send(.Frame(0.3))
+    assert drill.input("spin", "0")
+    assert drill.state().elapsed == 0.0
+    assert !drill.state().playing
+    assert drill.state().left
+    assert drill.render_html().contains("Straight back")
+}
+
+test "invalid spin cannot interrupt playback or reach the physics" {
+    let drill = web.TestApp.new(app(), ())?
+    assert drill.click("play")
+    for input in ["", "-0.1", "2.1", "NaN"] {
+        assert !drill.input("spin", input)
+    }
+    assert drill.state().tips == 1.0 && drill.state().playing
+}

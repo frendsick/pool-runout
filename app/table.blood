@@ -1,0 +1,74 @@
+namespace runout
+
+priv fn definitions(mut v: web.View<Msg>) {
+    v.tag("defs") { v =>
+        v.el("radialGradient", id: "ivory") { v =>
+            v.attr("cx", "35%")
+            v.attr("cy", "28%")
+            v.attr("r", "76%")
+            v.el("stop") { v =>
+                v.attr("stop-color", "#fff")
+                v.attr("offset", "0.35")
+            }
+            v.el("stop") { v =>
+                v.attr("stop-color", "#f4f3ea")
+                v.attr("offset", "0.72")
+            }
+            v.el("stop") { v =>
+                v.attr("stop-color", "#a4abb4")
+                v.attr("offset", "1")
+            }
+        }
+        v.el("marker", id: "arrow") { v =>
+            v.attr("orient", "auto")
+            v.attr("markerWidth", "8")
+            v.attr("markerHeight", "8")
+            v.attr("refX", "4")
+            v.attr("refY", "4")
+            v.el("path") { v => v.attr("d", "M1 1 7 4 1 7") }
+        }
+    }
+}
+
+priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.Point, result: str) {
+    let x = shot.start.x
+    let y = shot.start.y
+    let ball = shot.at(s.elapsed)
+    let label = "Square rebound to the opposite rail, ${result}."
+    v.div(class: "table") { v =>
+        v.el("svg", class: "surface", role: "img", label: label) { v =>
+            // The overlay and table.svg share centimetres, with 15 cm of rail on each edge.
+            v.attr("viewBox", "-15 -15 ${physics.LENGTH + 30.0} ${physics.WIDTH + 30.0}")
+            definitions(mut v)
+            v.el("path", class: "straight") { v => v.attr("d", "M${x} ${y}V${end.y}") }
+            v.el("path", class: "route") { v =>
+                v.attr("d", "M${x} ${y}V50V${physics.RADIUS}")
+            }
+            v.el("path", class: "route") { v =>
+                v.attr("d", "M${x} ${physics.RADIUS}L${(x + end.x) / 2.0} ${physics.WIDTH / 2.0}L${end.x} ${end.y}")
+            }
+            v.el("path", class: "measure") { v =>
+                v.attr("d", "M${x} 131v4m0 -2H${end.x}m0 -2v4")
+            }
+            v.el("circle", class: "target") { v =>
+                v.attr("cx", "${end.x}")
+                v.attr("cy", "${end.y}")
+                v.attr("r", "${physics.RADIUS}")
+            }
+            if s.elapsed == 0.0 {
+                let cue_x = x + tip_offset(s) * physics.RADIUS
+                v.el("g", class: "cue") { v =>
+                    v.attr("transform", "translate(${cue_x} ${y + physics.RADIUS + 0.75})")
+                    v.el("path") { v => v.attr("d", "M-0.58 0H0.58L0.9 49H-0.9Z") }
+                    v.el("path") { v => v.attr("d", "M-0.2 0V49") }
+                    v.el("path") { v => v.attr("d", "M0 0V2.2") }
+                }
+            }
+            v.el("circle", class: "ball") { v =>
+                v.attr("cx", "${ball.x}")
+                v.attr("cy", "${ball.y}")
+                v.attr("r", "${physics.RADIUS}")
+            }
+        }
+    }
+}
