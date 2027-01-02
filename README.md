@@ -63,7 +63,7 @@ To play on a phone on the same trusted network, replace `127.0.0.1` in the comma
 
 ## Test the shot
 
-Run `blood test physics --engine native` to check the shot without a browser. The [first two reference shots](docs/references/diamond-check.mp4) give the rebound speed and angle for the square approach. Angled rebounds and spin loss are estimates. The model assumes the ball rolls immediately after each rebound.
+Run `blood test physics --engine native` to check the shot without a browser. The [diamond check](docs/references/diamond-check.mp4) sets the rebound speed and angle for a square approach. The other [clips](docs/references/README.md#shot-playback) give estimates for rolling resistance and spin loss. With running side, the ball slides briefly after the rebound. Check side takes speed off at the cushion.
 
 At contact, the balls exchange the components of their velocities along the line between their centres. The model ignores friction between the balls. After a very slow repeat contact, both balls resume rolling to avoid a series of tiny impacts.
 
