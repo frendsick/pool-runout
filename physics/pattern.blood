@@ -1,0 +1,111 @@
+namespace physics
+
+@derive(Copy, Show)
+pub struct Layout {
+    pub cue: Point
+    pub seven: Point
+    pub eight: Point
+    pub nine: Point
+}
+
+@derive(Copy, Show)
+pub struct PlannedShot {
+    pub start: Point
+    pub object: Point
+    pub aim: f64
+    pub speed: f64
+    pub height: f64
+}
+
+@derive(Copy, Show)
+pub struct Pattern {
+    pub seven: PlannedShot
+    pub eight: PlannedShot
+    pub nine: PlannedShot
+}
+
+@derive(Copy)
+priv struct Candidate {
+    stroke: PlannedShot
+    leave: Point
+    difficulty: f64
+}
+
+priv fn direct_pot(shot: Shot, remaining: [Point]) -> bool {
+    let .Some(object) = shot.object else { return false }
+    if !object.pocketed || object.count() != 1 || shot.cue.pocketed { return false }
+    // Restrict this search to cue ball routes without a cushion.
+    for leg in shot.cue.legs {
+        if !on_table(leg.end, RADIUS + CONTACT_EPSILON) { return false }
+    }
+    for ball in remaining {
+        if !clear_path(shot.cue, ball) || !clear_path(object, ball) { return false }
+    }
+    true
+}
+
+priv fn try_pocket(mut choices: Vec<Candidate>, start: Point, object: Point, pocket: Point, remaining: [Point]) {
+    let line = pocket.minus(object)
+    let distance = line.length()
+    let normal = line.scale(1.0 / distance)
+    let .Some(hit) = next_contact(object, normal) else { return }
+    if !hit.pocket { return }
+    // Put the cue ball one diameter behind the object at impact.
+    let contact = advance(object, normal, -2.0 * RADIUS)
+    let approach = contact.minus(start)
+    let run = approach.length()
+    if !on_table(contact) || run <= CONTACT_EPSILON { return }
+    let cosine = approach.dot(normal) / run
+    if cosine <= 0.0 { return }
+    let aim = std.f64.atan2(approach.x, -approach.y) * 180.0 / std.f64.PI
+    // Estimate difficulty in equivalent centimetres of straight pot. A cut
+    // reduces the effective target by the cosine of the angle. Allow room
+    // for the stroke at about 50 cm (docs/PLAYER.md).
+    let comfortable_cm = 50.0f64
+    let offset = (start.minus(object).length() - comfortable_cm).abs()
+    let difficulty = (distance + comfortable_cm + offset) / cosine
+    for speed in [90.0f64, 120.0, 150.0, 180.0, 210.0, 240.0] {
+        for height in [0.0f64, -1.0, -2.0] {
+            let shot = shoot(start, aim, speed, 0.0, height, .Some(object))
+            if !direct_pot(shot, remaining) { continue }
+            let stroke = PlannedShot { start, object, aim, speed, height }
+            choices.push(Candidate { stroke, leave: shot.cue.at(shot.duration), difficulty })
+            // On the 9 we only need one successful stroke per pocket.
+            if remaining.len() == 0 { return }
+        }
+    }
+}
+
+priv fn candidates(start: Point, object: Point, remaining: [Point]) -> Vec<Candidate> {
+    let choices: Vec<Candidate> = []
+    if !can_place(start, object) { return move choices }
+    // Aim through the mouths that clear the jaws in pockets_tests.blood.
+    let corner = 2.25f64
+    for (x, y) in [
+        (corner, corner), (LENGTH / 2.0, 0.0), (LENGTH - corner, corner),
+        (corner, WIDTH - corner), (LENGTH / 2.0, WIDTH), (LENGTH - corner, WIDTH - corner),
+    ] {
+        try_pocket(mut choices, start, object, Point { x, y }, remaining)
+    }
+    move choices
+}
+
+/// Choose the easiest complete sequence of direct pots in the sampled strokes.
+/// A layout with no clear three-shot route has no recommendation.
+pub fn recommend(layout: Layout) -> Option<Pattern> {
+    if !can_place(layout.cue, layout.eight) || !can_place(layout.cue, layout.nine)
+        || !can_place(layout.seven, layout.eight) || !can_place(layout.seven, layout.nine)
+        || !can_place(layout.eight, layout.nine) { return .None }
+    let best: Option<(f64, Pattern)> = .None
+    for seven in candidates(layout.cue, layout.seven, [layout.eight, layout.nine]) {
+        for eight in candidates(seven.leave, layout.eight, [layout.nine]) {
+            for nine in candidates(eight.leave, layout.nine, []) {
+                let total = seven.difficulty + eight.difficulty + nine.difficulty
+                if best is .Some(previous) && previous.0 <= total { continue }
+                let pattern = Pattern { seven: seven.stroke, eight: eight.stroke, nine: nine.stroke }
+                best = .Some((total, pattern))
+            }
+        }
+    }
+    best.map { move choice => choice.1 }
+}
