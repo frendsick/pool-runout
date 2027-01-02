@@ -11,6 +11,30 @@ priv fn toggle(mut v: web.View<Msg>, key: str, name: str, pressed: bool, action:
     }
 }
 
+// Positions and speeds from docs/PHYSICS.md. Aim and tip offsets match
+// the pocket openings here and the strokes in the reference clips.
+priv fn presets(mut v: web.View<Msg>, current: Setup) {
+    let follow = Setup {
+        cue: Stroke { x: 201.7, y: 39.2, aim: 57.2, speed: 270.0, height: 2.0 },
+        object_x: 218.3, object_y: 28.0, ball: .Four,
+    }
+    let reverse = Setup {
+        cue: Stroke { x: 25.4, y: 40.6, aim: 87.6, speed: 240.0, side: 0.9, height: -1.38 },
+        object_x: 73.7, object_y: 35.6, ball: .One,
+    }
+    let rails = Setup {
+        cue: Stroke { x: 210.0, y: 14.0, aim: 93.0, speed: 310.0, side: 1.8, height: -0.21 },
+        object_x: 239.6, object_y: 12.0, ball: .Seven,
+    }
+    v.div(class: "presets", role: "group", label: "Load a contact shot") { v =>
+        for (name, setup) in [
+            ("Straight", Setup {}), ("Power follow", follow), ("Reverse spin", reverse), ("Three rails", rails),
+        ] {
+            toggle(mut v, name, name, current == setup, .Load(setup))
+        }
+    }
+}
+
 priv fn number(value: f64) -> str {
     let result = ""
     std.text.push_f64_trimmed(mut result, (value * 100.0).round() / 100.0, 2)
@@ -97,12 +121,14 @@ priv fn free_controls(mut v: web.View<Msg>, s: State) {
     let min_speed = 10.0f64
     v.div(class: "settings") { v =>
         if s.mode == .Contact {
-            let dx = cue.x - s.object_x
-            let dy = cue.y - s.object_y
-            position_slider(mut v, .X, "x", "Cue X", cue.x, physics.LENGTH, .Some((s.object_x, dy)))
-            position_slider(mut v, .Y, "y", "Cue Y", cue.y, physics.WIDTH, .Some((s.object_y, dx)))
-            position_slider(mut v, .ObjectX, "object-x", "Object X", s.object_x, physics.LENGTH, .Some((cue.x, dy)))
-            position_slider(mut v, .ObjectY, "object-y", "Object Y", s.object_y, physics.WIDTH, .Some((cue.y, dx)))
+            let object_x = s.contact.object_x
+            let object_y = s.contact.object_y
+            let dx = cue.x - object_x
+            let dy = cue.y - object_y
+            position_slider(mut v, .X, "x", "Cue X", cue.x, physics.LENGTH, .Some((object_x, dy)))
+            position_slider(mut v, .Y, "y", "Cue Y", cue.y, physics.WIDTH, .Some((object_y, dx)))
+            position_slider(mut v, .ObjectX, "object-x", "Object X", object_x, physics.LENGTH, .Some((cue.x, dy)))
+            position_slider(mut v, .ObjectY, "object-y", "Object Y", object_y, physics.WIDTH, .Some((cue.y, dx)))
         } else {
             position_slider(mut v, .X, "x", "X", cue.x, physics.LENGTH)
             position_slider(mut v, .Y, "y", "Y", cue.y, physics.WIDTH)

@@ -23,7 +23,7 @@ main {
   margin: 16px auto;
   --table-ratio: calc(var(--table-length) / var(--table-width));
   --panel: 232px;
-  width: min(94vw, 1480px, max(840px, calc((100svh - var(--panel)) * var(--table-ratio))));
+  width: min(94vw, 1480px, max(var(--min-width, 840px), calc((100svh - var(--panel)) * var(--table-ratio))));
 }
 
 header, .switch, .playback, button, .reading, .scale {
@@ -64,6 +64,20 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .switch button:hover { color: white }
 .switch svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
 
+.contact header { flex-wrap: wrap }
+.presets {
+  order: 2;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  color: var(--muted);
+  font-size: clamp(.7rem, 3.2vw, .9rem);
+}
+.presets button { min-height: 36px; padding: 0 clamp(4px, 3vw - 5px, 16px); white-space: nowrap }
+.presets button:hover { color: white }
+.contact { --panel: 274px; --min-width: 740px }
+@media (orientation: landscape) { .contact .hint { flex: 1 } }
+
 .table { aspect-ratio: var(--table-ratio); position: relative; width: 100% }
 .surface {
   display: block;
@@ -89,9 +103,9 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .target { fill: #003e4855 }
 .scratch { fill: #ffa97077; stroke: #ffc294; stroke-dasharray: 2 1 }
 .ball { fill: url(#ivory) }
-.object-ball { fill: url(#yellow) }
+.object-ball { fill: url(#object) }
 .object-ball .spot { fill: #fff }
-.object-ball .number { stroke: #151718; stroke-width: .54; fill: none; stroke-linejoin: round }
+.object-ball .number { fill: #151718; font: 800 2.8px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central }
 .ball, .object-ball { filter: drop-shadow(0 .72px .55px #001427cf) }
 .cue { fill: #be8143; filter: drop-shadow(.3px 0 .4px #001728) }
 .cue path:nth-child(2) { stroke: #f6cf8b; stroke-width: .5 }
@@ -198,7 +212,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .play svg { width: 23px; fill: currentColor; stroke: none }
 
 @media (max-width: 1060px), (max-height: 830px) {
-  .contact { --panel: 244px }
+  .contact { --panel: 286px }
   .contact .reading { flex-direction: column; font-size: .8rem }
   .contact .slider input { height: 24px }
 }
@@ -208,9 +222,9 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
     --panel: 184px;
     gap: 10px;
     margin: 8px auto;
-    width: min(96vw, max(650px, calc((100svh - var(--panel)) * var(--table-ratio))));
+    width: min(96vw, max(var(--min-width, 650px), calc((100svh - var(--panel)) * var(--table-ratio))));
   }
-  .contact { --panel: 204px }
+  .contact { --panel: 246px; --min-width: 550px }
   header, .controls { padding-inline: 2px }
   .wordmark { font-size: 1.3rem }
   .hint { font-size: .82rem }
@@ -244,7 +258,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   .reading { font-size: clamp(.68rem, 3.1vw, .85rem) }
   .drill { --panel: 248px }
   .free { --panel: 294px }
-  .contact { --panel: 328px }
+  .contact { --panel: 370px }
   .contact .reading { flex-direction: column; font-size: clamp(.68rem, 3.1vw, .85rem) }
   .contact .slider input { height: 28px }
   .table {
@@ -264,7 +278,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 
 @media (max-width: 385px), (orientation: portrait) and (max-height: 510px) {
   .free { --panel: 278px }
-  .contact { --panel: 306px }
+  .contact { --panel: 348px }
   .reading, .contact .reading { font-size: .68rem }
   .wordmark { font-size: 1.13rem }
   .switch button { padding: 0 10px; font-size: .77rem }
@@ -287,7 +301,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
     column-gap: var(--controls-gap);
   }
   header { grid-column: 1 / -1 }
-  .contact { --controls-width: 268px }
+  .contact { --controls-width: 268px; --header-height: 116px }
   .contact .controls { display: grid; grid-template-columns: auto 1fr; gap: 8px }
   .contact .reading { flex-direction: row; font-size: .72rem }
   .contact .playback { justify-self: end }
@@ -309,6 +323,17 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 
 @media (orientation: landscape) and (max-height: 595px) and (min-height: 551px) {
   .reading, .contact .reading { font-size: .73rem }
+  .contact .settings { column-gap: 9px }
+}
+
+@media (orientation: portrait) and (max-height: 550px), (orientation: landscape) and (max-height: 360px) {
+  .contact { margin-block: 4px; row-gap: 4px }
+  .contact header { row-gap: 2px }
+  .presets button { min-height: 28px }
+  .contact .controls { gap: 4px }
+  .contact .gauge { overflow: clip; overflow-clip-margin: 4px }
+  .contact .settings { row-gap: 0 }
+  .contact .slider input { height: 24px }
 }
 
 @media (forced-colors: active) {
