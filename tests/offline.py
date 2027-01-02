@@ -144,6 +144,30 @@ def replay_by_touch(page):
     expect(page.get_by_role("button", name="Play", exact=True)).to_be_visible()
 
 
+def play_pattern_by_touch(page):
+    page.get_by_role("button", name="7–8–9").tap()
+    balls = page.locator(".number")
+    expect(balls).to_have_text(["7", "8", "9"])
+    target = page.locator(".target")
+    assert float(target.get_attribute("cx")) < 127
+    page.get_by_role("button", name="Mirror the 9").tap()
+    assert float(target.get_attribute("cx")) > 127
+    expect(page.locator(".surface")).to_be_in_viewport(ratio=1)
+
+    for remaining in [["8", "9"], ["9"], []]:
+        finish = [target.get_attribute(axis) for axis in ("cx", "cy")]
+        play = page.get_by_role("button", name="Play", exact=True)
+        expect(play).to_be_in_viewport(ratio=1)
+        play.tap()
+        # The next preview starts at the marked leave after both balls finish.
+        expect(page.get_by_role("button", name="Pause")).to_be_hidden(timeout=10000)
+        expect(balls).to_have_text(remaining)
+        cue = page.locator(".ball")
+        expect(cue).to_have_attribute("cx", finish[0])
+        expect(cue).to_have_attribute("cy", finish[1])
+    expect(page.get_by_role("status")).to_have_text("Table clear")
+
+
 def aim_by_touch(page):
     page.get_by_role("button", name="Free shot").tap()
     table = page.locator(".surface").bounding_box()
@@ -169,6 +193,11 @@ def aim_by_touch(page):
     expect(page.locator(".gauge")).to_be_in_viewport(ratio=1)
     expect(page.locator(".gauge span")).to_be_in_viewport(ratio=1)
 
+    # In landscape, the mode switch and aiming hint share the header.
+    page.set_viewport_size({"width": 480, "height": 320})
+    page.get_by_role("button", name="Restore starting position").tap()
+    expect(page.get_by_role("button", name="Play", exact=True)).to_be_in_viewport(ratio=1)
+
 
 if __name__ == "__main__":
     handler = partial(SimpleHTTPRequestHandler, directory="target/dist")
@@ -189,6 +218,7 @@ if __name__ == "__main__":
                 phone.set_default_timeout(TIMEOUT_MS)
                 load_offline(phone, url)
                 replay_by_touch(phone)
+                play_pattern_by_touch(phone)
                 aim_by_touch(phone)
             finally:
                 server.shutdown()

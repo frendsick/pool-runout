@@ -219,3 +219,48 @@ test "load another contact shot during playback and reload it after editing" {
     assert player.click("Straight")
     assert player.state().contact == straight
 }
+
+test "play the recommended pattern one shot at a time and restart it" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("pattern")
+    let opening = player.state().current()
+    let preview = player.render_html()
+    assert preview.contains("Cue ball starts at 39, 17 cm")
+    assert preview.contains("The 7 starts at 36, 60 cm")
+    assert preview.contains("Tip height")
+    for number in ["7", "8", "9"] {
+        assert player.render_html().contains("On the ${number}")
+        assert player.click("play")
+        player.send(.Frame(30.0))
+        assert !player.state().playing
+    }
+    assert player.render_html().contains("Table clear")
+    assert player.click("play")
+    assert player.state().current() == opening && player.state().playing
+    player.send(.Frame(30.0))
+    assert player.render_html().contains("On the 8")
+    assert player.click("restore")
+    assert player.state().current() == opening && player.state().elapsed == 0.0
+}
+
+test "mirror the 9 during playback without changing the contact drill" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("contact")
+    assert player.click("Three rails")
+    let drill = player.state().contact
+    assert player.click("pattern")
+    assert player.click("play")
+    player.send(.Frame(30.0))
+    let first = player.state().current()
+    assert first.x < 127.0
+    assert player.click("play")
+    player.send(.Frame(0.2))
+    assert player.click("mirror")
+    assert !player.state().playing && player.state().elapsed == 0.0
+    assert player.render_html().contains("On the 7")
+    assert player.click("play")
+    player.send(.Frame(30.0))
+    assert player.state().current().x > 127.0
+    assert player.click("contact")
+    assert player.state().contact == drill
+}

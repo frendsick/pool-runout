@@ -2,6 +2,16 @@
 
 Runout is a personal 9-ball pattern solver for the browser. The goal is to open a random layout and watch one recommended runout, shot by shot. The choice of route depends on [how I play](docs/PLAYER.md).
 
+## Play the first pattern
+
+Select 7–8–9 and press Play for each shot. The green ring marks where the cue ball will stop. When both balls finish moving, the next shot starts from that spot. Restore starting position takes you back to the 7.
+
+On a desktop, the cue ball finishes to the left of the 8’s [pocket line](docs/POOL.md#pocket-line) after you pot the 7. That angle lets you cut the 8 into the top side pocket and send the cue ball to the right for the 9.
+
+Select Mirror the 9. Only the 9 moves in the starting layout. This time the solver plays the 7 harder to cross the line. The 8 goes into the same pocket, but the cue ball now travels left.
+
+The [solver](physics/pattern.blood) tries six speeds with centre ball, one tip of bottom, and two tips of bottom. It compares complete runouts and favours shorter pots, smaller cuts, and about 50 cm between the balls. It skips shots that need a cushion or sidespin and shots that would move a later ball.
+
 ## Play the diamond check
 
 Select Right and play a shot with one tip of sidespin. Try two tips, then select 1½ on the scale and play again. The cue ball should reach the opposite rail between the first two points. Select Left to mirror the [drill](docs/PHYSICS.md#sidespin-at-a-cushion).
@@ -78,10 +88,6 @@ Run `blood test physics --engine native` to check the shot without a browser. Th
 At contact, the balls exchange the components of their velocities along the line between their centres. The model ignores friction between the balls. After a very slow repeat contact, both balls resume rolling to avoid a series of tiny impacts.
 
 Run `blood test --engine native` to include the controls. See [Testing Runout](docs/TESTING.md) for the offline browser test and guidance on which tests to keep.
-
-## First pattern
-
-Once the motion feels right, let the solver choose a 7–8–9 runout. Play each shot from where the previous one left the cue ball. The leave on the 8 should make it clear how to get to the 9.
 
 ## Project brief
 
