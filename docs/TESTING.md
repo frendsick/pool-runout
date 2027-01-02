@@ -22,7 +22,7 @@ blood test --engine native
 target/browser/bin/python tests/offline.py
 ```
 
-The browser test serves `target/dist` on a temporary local port. It disconnects Chromium after the page loads and before the first press of Play. The cue ball should travel toward the top cushion and finish on the marked target. Reloading the page still requires a connection.
+The browser test serves `target/dist` on a temporary local port. It disconnects Chromium after the page loads and before the first press of Play. The cue ball should travel toward the top cushion and finish on the marked target. The test also sets up a free shot with the mouse and keyboard, restores the cue ball after a scratch, and checks touch aiming and slow playback on a simulated portrait phone. Reloading the page still requires a connection.
 
 ## Choosing what to test
 

@@ -36,40 +36,39 @@
       <use href="#diamond" x="63.5"/>
       <use href="#diamond" x="95.25"/>
     </g>
+    <!-- Straight facings and tangent arcs use the dimensions in physics/pockets.blood. -->
     <g id="short">
       <path d="M8.2 -13.6H118.8V-4H8.2Z" fill="url(#rail)" stroke="#0a1119" stroke-width=".4"/>
       <use href="#sights"/>
-      <path fill="url(#rubber)" d="M4.6 -4.5H122.4L119.5 -.6Q119 0 118.2 0H8.8Q8 0 7.5 -.6Z"/>
+      <path fill="url(#rubber)" d="M4.625 -4.5H122.375L119.45 -.6A1.5 1.5 0 0 1 118.25 0H8.75A1.5 1.5 0 0 1 7.55 -.6Z"/>
     </g>
     <g id="half">
       <path d="M8.2 -13.6H118.4V-4H8.2Z" fill="url(#rail)" stroke="#0a1119" stroke-width=".4"/>
       <use href="#sights"/>
-      <path fill="url(#rubber)" d="M4.6 -4.5H118.4L120.1 -.9Q120.45 0 119.5 0H8.8Q8 0 7.5 -.6Z"/>
+      <path fill="url(#rubber)" d="M4.625 -4.5H118.6L120.1 -.9A.65 .65 0 0 1 119.5 0H8.75A1.5 1.5 0 0 1 7.55 -.6Z"/>
     </g>
     <g id="long">
-      <rect x="118.2" y="-13.7" width="17.6" height="13.7" rx="4" fill="#161e26" stroke="#080f17" stroke-width=".4"/>
-      <path d="M118 -4.5H136L134.1 0H119.9Z" fill="#060a0e"/>
-      <circle cx="127" cy="-5.9" r="6" fill="url(#pocket)"/>
+      <rect x="118.2" y="-13.7" width="17.6" height="9.2" rx="4" fill="#161e26" stroke="#080f17" stroke-width=".4"/>
+      <circle cx="127" cy="-6.5" r="6" fill="url(#pocket)"/>
       <use href="#half"/>
       <use href="#half" transform="translate(254 0) scale(-1 1)"/>
     </g>
     <g id="corner">
-      <circle cx="-2.1" cy="-2.1" r="7.6" fill="#10171e" stroke="#445363" stroke-width=".23"/>
-      <path d="M-5 4.9 4.9 -5 7.9 -.2 -.2 7.9Z" fill="#05090e"/>
+      <path d="M-4.5 5.11A7.6 7.6 0 1 1 5.11 -4.5" fill="#10171e" stroke="#445363" stroke-width=".23"/>
       <circle cx="-2.1" cy="-2.1" r="6.3" fill="url(#pocket)"/>
     </g>
   </defs>
   <rect x="-14.6" y="-14.6" width="283.2" height="156.2" rx="12" fill="#0b1016" stroke="#455361" stroke-width=".6"/>
   <rect x="-13.8" y="-13.8" width="281.6" height="154.6" rx="11.2" fill="#1b222b"/>
-  <rect x="0" y="0" width="254" height="127" fill="url(#cloth)"/>
-  <rect width="254" height="127" filter="url(#grain)" opacity=".15"/>
+  <rect x="-4.5" y="-4.5" width="263" height="136" fill="url(#cloth)"/>
+  <rect x="-4.5" y="-4.5" width="263" height="136" filter="url(#grain)" opacity=".15"/>
   <rect width="254" height="127" fill="none" stroke="#001934" stroke-width="2.9" opacity=".8" filter="url(#blur)"/>
-  <use href="#long"/>
-  <use href="#long" transform="translate(0 127) scale(1 -1)"/>
-  <use href="#short" transform="translate(254 0) rotate(90)"/>
-  <use href="#short" transform="translate(0 127) rotate(-90)"/>
   <use href="#corner"/>
   <use href="#corner" transform="translate(254 0) rotate(90)"/>
   <use href="#corner" transform="translate(254 127) rotate(180)"/>
   <use href="#corner" transform="translate(0 127) rotate(-90)"/>
+  <use href="#long"/>
+  <use href="#long" transform="translate(0 127) scale(1 -1)"/>
+  <use href="#short" transform="translate(254 0) rotate(90)"/>
+  <use href="#short" transform="translate(0 127) rotate(-90)"/>
 </svg>

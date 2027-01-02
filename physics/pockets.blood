@@ -1,0 +1,105 @@
+namespace physics
+
+@derive(Copy)
+priv struct Contact {
+    distance: f64
+    normal: Point
+    pocket: bool
+}
+
+priv const CONTACT_EPSILON: f64 = 0.000000001
+
+priv struct Sweep {
+    start: Point
+    direction: Point
+    hit: Option<Contact> = .None
+}
+
+// Trace each straight cushion or jaw clockwise, with the cloth on the right.
+priv fn Sweep.edge(mut s: Sweep, x: f64, y: f64, end_x: f64, end_y: f64) {
+    let dx = end_x - x
+    let dy = end_y - y
+    let length = (dx * dx + dy * dy).sqrt()
+    let normal = Point { x: -dy / length, y: dx / length }
+    let approach = -(s.direction.x * normal.x + s.direction.y * normal.y)
+    if approach <= CONTACT_EPSILON { return }
+    let rx = s.start.x - x
+    let ry = s.start.y - y
+    let gap = rx * normal.x + ry * normal.y - RADIUS
+    if gap < -CONTACT_EPSILON { return }
+    let distance = std.f64.max(0.0, gap) / approach
+    if s.hit is .Some(hit) && distance >= hit.distance { return }
+    let along = (rx + s.direction.x * distance) * dx + (ry + s.direction.y * distance) * dy
+    if along >= -CONTACT_EPSILON && along <= length * length + CONTACT_EPSILON {
+        s.hit = .Some(Contact { distance, normal, pocket: false })
+    }
+}
+
+// Expand each round nose by a ball radius. A pocket takes the ball as
+// soon as its centre crosses the opening, so keep the visible radius.
+priv fn Sweep.circle(mut s: Sweep, x: f64, y: f64, radius: f64, pocket: bool = false) {
+    let dx = x - s.start.x
+    let dy = y - s.start.y
+    let along = dx * s.direction.x + dy * s.direction.y
+    if along <= 0.0 { return }
+    let across = dx * s.direction.y - dy * s.direction.x
+    let reach = if pocket { radius } else { radius + RADIUS }
+    let square = reach * reach - across * across
+    if square <= CONTACT_EPSILON { return }
+    let distance = along - square.sqrt()
+    if distance < -CONTACT_EPSILON { return }
+    if s.hit is .Some(hit) && distance >= hit.distance { return }
+    let normal = Point {
+        x: (s.direction.x * distance - dx) / reach,
+        y: (s.direction.y * distance - dy) / reach,
+    }
+    s.hit = .Some(Contact { distance: std.f64.max(0.0, distance), normal, pocket })
+}
+
+/// First contact for a ball centre moving in a unit direction. The normal
+/// points into the playing area. A ball on a rail can hit it at distance zero.
+priv fn next_contact(start: Point, direction: Point) -> Option<Contact> {
+    // Cushion noses and facing endpoints in the top left quarter of site/public/table.svg.
+    // Swap x and y to get the matching corner jaw on the short rail.
+    let corner_nose = 8.75f64
+    let corner_nose_radius = 1.5f64
+    let corner_tip = Point { x: 7.55, y: -0.6 }
+    let corner_back = Point { x: 4.625, y: -4.5 }
+    let corner_offset = -2.1f64
+    let corner_pocket_radius = 6.3f64
+    let side_nose = 119.5f64
+    let side_nose_radius = 0.65f64
+    let side_tip = Point { x: 120.1, y: -0.9 }
+    let side_back = Point { x: 118.6, y: -4.5 }
+    let side_offset = -6.5f64
+    let side_pocket_radius = 6.0f64
+
+    let best: Option<Contact> = .None
+    // Mirror the ray to test all four quarters.
+    for (x, sx) in [(start.x, 1.0f64), (LENGTH - start.x, -1.0)] {
+        for (y, sy) in [(start.y, 1.0f64), (WIDTH - start.y, -1.0)] {
+            let s = Sweep {
+                start: Point { x, y },
+                direction: Point { x: direction.x * sx, y: direction.y * sy },
+            }
+            s.edge(0.0, WIDTH / 2.0, 0.0, corner_nose)
+            s.circle(-corner_nose_radius, corner_nose, corner_nose_radius)
+            s.edge(corner_tip.y, corner_tip.x, corner_back.y, corner_back.x)
+            s.circle(corner_offset, corner_offset, corner_pocket_radius, true)
+            s.edge(corner_back.x, corner_back.y, corner_tip.x, corner_tip.y)
+            s.circle(corner_nose, -corner_nose_radius, corner_nose_radius)
+            s.edge(corner_nose, 0.0, side_nose, 0.0)
+            s.circle(side_nose, -side_nose_radius, side_nose_radius)
+            s.edge(side_tip.x, side_tip.y, side_back.x, side_back.y)
+            if sx > 0.0 { s.circle(LENGTH / 2.0, side_offset, side_pocket_radius, true) }
+            if s.hit is .Some(hit) {
+                if best is .Some(previous) && previous.distance <= hit.distance { continue }
+                let candidate = hit
+                candidate.normal.x *= sx
+                candidate.normal.y *= sy
+                best = .Some(candidate)
+            }
+        }
+    }
+    best
+}

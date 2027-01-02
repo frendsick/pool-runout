@@ -49,3 +49,77 @@ test "invalid spin cannot interrupt playback or reach the physics" {
     }
     assert drill.state().tips == 1.0 && drill.state().playing
 }
+
+test "slow replay and restore keep the chosen shot" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("free")
+    assert player.input("x", "100")
+    assert player.input("y", "51.5")
+    assert player.input("aim", "-35")
+    assert player.input("speed", "180")
+    assert player.input("side", "-1")
+    assert player.input("height", "0.75")
+    let stroke = Stroke { x: 100.0, y: 51.5, aim: -35.0, speed: 180.0, side: -1.0, height: 0.75 }
+    assert player.state().stroke == stroke
+    assert player.click("play")
+    player.send(.Frame(30.0))
+    assert !player.state().playing
+    assert player.click("slow")
+    assert player.click("play")
+    player.send(.Frame(0.5))
+    assert player.state().elapsed == 0.125
+    assert player.state().stroke == stroke
+    assert player.click("slow")
+    player.send(.Frame(0.25))
+    assert player.state().elapsed == 0.375
+    assert player.click("restore")
+    assert !player.state().playing && player.state().elapsed == 0.0
+    assert player.state().stroke == stroke
+    assert player.click("diamond")
+    assert player.click("Left")
+    assert player.click("free")
+    assert player.state().stroke == stroke
+}
+
+test "only a valid change to a shot interrupts playback" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("free")
+    assert player.click("play")
+    player.send(.Frame(0.25))
+    for (field, invalid) in [("aim", ""), ("x", "0"), ("y", "127"), ("speed", "NaN"), ("side", "-3"), ("height", "2.1")] {
+        assert !player.input(field, invalid)
+    }
+    assert player.state().playing && player.state().elapsed == 0.25
+    assert player.input("height", "-1.25")
+    assert !player.state().playing && player.state().elapsed == 0.0
+    assert player.state().stroke == Stroke { height: -1.25 }
+}
+
+test "only the pointer that started a drag can move the ball or release it" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("free")
+    let stroke = player.state().stroke
+    // The full ID range must be distinct from the absence of an active pointer.
+    let drag = web.PointerEvent {
+        pointer_id: -1i32, width: TABLE_LENGTH.to_f32(), height: TABLE_WIDTH.to_f32(),
+        local_x: (TABLE_LENGTH / 2.0).to_f32(), local_y: (TABLE_WIDTH / 2.0).to_f32(),
+    }
+    player.send(.Drag(drag))
+    assert player.state().stroke == stroke
+
+    let press = drag
+    press.local_x = (stroke.x + RAIL_WIDTH).to_f32()
+    press.local_y = (stroke.y + RAIL_WIDTH).to_f32()
+    player.send(.Press(press))
+    let other = drag
+    other.pointer_id = 0
+    player.send(.Press(other))
+    player.send(.Drag(other))
+    player.send(.Release(other.pointer_id))
+    assert player.state().stroke == stroke
+    player.send(.Drag(drag))
+    assert player.state().stroke == Stroke { x: 127.0, y: 63.5 }
+    player.send(.Release(drag.pointer_id))
+    player.send(.Drag(press))
+    assert player.state().stroke == Stroke { x: 127.0, y: 63.5 }
+}

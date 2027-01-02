@@ -1,0 +1,169 @@
+/// Ball centres in centimetres from the top left cushion noses. Time is in seconds.
+namespace physics
+
+pub const LENGTH: f64 = 254.0
+pub const WIDTH: f64 = 127.0
+pub const DIAMOND: f64 = LENGTH / 8.0
+pub const RADIUS: f64 = 5.715 / 2.0
+pub const LAUNCH_SPEED: f64 = 165.0
+pub const MAX_SPEED: f64 = 350.0
+pub const MAX_TIPS: f64 = 2.0
+pub const TIP_OFFSET_IN_RADII: f64 = 0.25
+
+priv const DIAMOND_START_Y: f64 = 89.0
+priv const SLIDE_DECEL: f64 = 196.0
+priv const ROLL_DECEL: f64 = 12.0
+
+// Fitted to the first two square rebounds in docs/references/diamond-check.mp4.
+// One tip moves the finish about one diamond across the width of the table.
+priv const REBOUND_SLOPE_PER_TIP: f64 = 0.262
+
+// Estimated fractions of incoming speed and sidespin at a cushion.
+// The extra speed loss on a square hit leaves 76% of the incoming speed.
+priv const GRAZING_SPEED_RETENTION: f64 = 0.95
+priv const EXTRA_SQUARE_SPEED_LOSS: f64 = 0.19
+priv const SPIN_RETENTION: f64 = 0.5
+
+@derive(Copy, Eq, Show)
+pub enum Side { Left, Right }
+
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+@derive(Copy)
+priv struct Leg {
+    direction: Point
+    end: Point
+    speed: f64
+    rolling: f64
+    duration: f64
+}
+
+pub struct Shot {
+    pub start: Point
+    pub duration: f64
+    pub pocketed: bool
+    priv legs: Vec<Leg>
+}
+
+pub fn Shot.count(s: Shot) -> u64 { s.legs.len() }
+pub fn Shot.end(s: Shot, index: u64) -> Point { s.legs[index].end }
+
+/// Aim clockwise from the top of the table, in degrees.
+priv fn direction(aim: f64) -> Point {
+    let (x, y) = std.f64.sin_cos(aim * std.f64.PI / 180.0)
+    Point { x, y: -y }
+}
+
+priv fn advance(start: Point, dir: Point, distance: f64) -> Point {
+    Point { x: start.x + dir.x * distance, y: start.y + dir.y * distance }
+}
+
+priv fn slide(speed: f64, rolling: f64) -> (f64, f64) {
+    let accel = if rolling > speed { SLIDE_DECEL } else { -SLIDE_DECEL }
+    ((rolling - speed) / accel, accel)
+}
+
+// Return the distance, time, and speed at contact or at rest, whichever comes first.
+priv fn travel(speed: f64, rolling: f64, contact: Option<Contact>) -> (f64, f64, f64) {
+    let (slide_time, accel) = slide(speed, rolling)
+    let slide_distance = (speed + rolling) * slide_time / 2.0
+    let stop = rolling * rolling / (2.0 * ROLL_DECEL)
+    if contact is .Some(hit) {
+        let distance = hit.distance
+        if distance < slide_distance {
+            let incoming = (speed * speed + 2.0 * accel * distance).sqrt()
+            return (distance, 2.0 * distance / (speed + incoming), incoming)
+        }
+        let roll = distance - slide_distance
+        if roll < stop {
+            let incoming = (rolling * rolling - 2.0 * ROLL_DECEL * roll).sqrt()
+            return (distance, slide_time + 2.0 * roll / (rolling + incoming), incoming)
+        }
+    }
+    (slide_distance + stop, slide_time + rolling / ROLL_DECEL, 0.0)
+}
+
+/// Sample the same constant-acceleration intervals used to trace the preview.
+pub fn Shot.at(s: Shot, seconds: f64) -> Point {
+    if seconds >= s.duration { return s.end(s.count() - 1) }
+    let t = std.f64.max(0.0, seconds)
+    let start = s.start
+    for leg in s.legs {
+        if t < leg.duration {
+            let (slide_time, accel) = slide(leg.speed, leg.rolling)
+            let slide = std.f64.min(t, slide_time)
+            let roll = t - slide
+            let distance = (leg.speed + accel * slide / 2.0) * slide
+                + (leg.rolling - ROLL_DECEL * roll / 2.0) * roll
+            return advance(start, leg.direction, distance)
+        }
+        t -= leg.duration
+        start = leg.end
+    }
+    start
+}
+
+priv fn trace(start: Point, aim: f64, speed: f64, side: f64, height: f64, drill: bool) -> Shot {
+    let shot = Shot { start, duration: 0.0, pocketed: false, legs: [] }
+    let pos = start
+    let dir = direction(aim)
+    let pace = speed
+    // A solid sphere struck at centre height rolls at 5/7 of its launch speed.
+    let centre_roll_fraction = 5.0f64 / 7.0
+    let rolling = speed * centre_roll_fraction * (1.0 + height * TIP_OFFSET_IN_RADII)
+    let spin = side
+    loop {
+        let contact = next_contact(pos, dir)
+        let (distance, duration, incoming) = travel(pace, rolling, contact)
+        pos = advance(pos, dir, distance)
+        shot.legs.push(Leg { direction: dir, end: pos, speed: pace, rolling, duration })
+        shot.duration += duration
+        if incoming == 0.0 { break }
+        let hit = match contact { .Some(hit) => hit, .None => break }
+        if hit.pocket {
+            shot.pocketed = true
+            break
+        }
+        if drill && shot.count() == 2 { break }
+
+        // On grazing hits the cushion grips the ball less.
+        let n = hit.normal
+        let normal = -(dir.x * n.x + dir.y * n.y)
+        let tangent = dir.x * n.y - dir.y * n.x
+        let kick = REBOUND_SLOPE_PER_TIP * spin * normal * normal
+        let along = tangent + kick
+        let length = (normal * normal + along * along).sqrt()
+        dir = Point {
+            x: (normal * n.x + along * n.y) / length
+            y: (normal * n.y - along * n.x) / length
+        }
+        let retained = GRAZING_SPEED_RETENTION - EXTRA_SQUARE_SPEED_LOSS * normal
+        let check_loss = std.f64.max(0.0, -kick * tangent)
+        pace = incoming * (retained - check_loss)
+        // Approximate rolling immediately after rebound.
+        rolling = pace
+        spin *= SPIN_RETENTION
+    }
+    move shot
+}
+
+/// Speed in cm/s. Positive tips are right and above centre respectively.
+pub fn shoot(start: Point, aim: f64, speed: f64, side: f64, height: f64) -> Shot
+    requires start.x >= RADIUS && start.x <= LENGTH - RADIUS
+        && start.y >= RADIUS && start.y <= WIDTH - RADIUS
+        && speed > 0.0 && speed <= MAX_SPEED && aim >= -360.0 && aim <= 360.0
+        && side >= -MAX_TIPS && side <= MAX_TIPS && height >= -MAX_TIPS && height <= MAX_TIPS
+{
+    trace(start, aim, speed, side, height, false)
+}
+
+/// Stop at the second rail so the finish can be compared with the diamonds.
+pub fn diamond_check(side: Side, tips: f64) -> Shot requires tips >= 0.0 && tips <= MAX_TIPS {
+    let sign = match side { .Left => -1.0, .Right => 1.0 }
+    let start = Point { x: LENGTH / 2.0 + sign * DIAMOND, y: DIAMOND_START_Y }
+    trace(start, 0.0, LAUNCH_SPEED, sign * tips, 0.0, true)
+}

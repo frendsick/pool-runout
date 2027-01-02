@@ -1,4 +1,4 @@
-"""Play the first shot after disconnecting from the static site."""
+"""Set up and play shots after disconnecting from the static site."""
 
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -6,12 +6,16 @@ from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
+TIMEOUT_MS = 5000
 
-def play_offline(page, url):
+
+def load_offline(page, url):
     page.goto(url)
     page.locator('[data-bw-hydrated="1"]').wait_for()
     page.context.set_offline(True)
 
+
+def play_diamond_check(page):
     ball = page.locator(".ball")
     target = page.locator(".target")
     expect(ball).to_be_visible()
@@ -30,14 +34,79 @@ def play_offline(page, url):
     expect(ball).to_have_attribute("cy", finish_y)
 
 
+def set_up_free_shot(page):
+    mode = page.get_by_role("button", name="Free shot")
+    mode.press("Enter")
+    expect(mode).to_be_focused()
+    ball = page.locator(".ball")
+    start = ball.bounding_box()
+    table = page.locator(".surface").bounding_box()
+    page.mouse.move(start["x"] + start["width"] / 2, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(table["x"] + table["width"] / 2, table["y"] + table["height"] / 2)
+    page.mouse.up()
+    expect(page.locator("#x")).to_have_value("127")
+    expect(page.locator("#y")).to_have_value("63.5")
+    page.locator("#aim").press("Home")
+    page.locator("#speed").press("End")
+    page.locator("#side").press("ArrowLeft")
+    page.locator("#height").press("ArrowUp")
+    stroke = page.locator(".gauge").inner_html()
+
+    # With the ball at the centre, aim straight into the bottom side pocket.
+    page.get_by_role("button", name="Play", exact=True).press("Space")
+    expect(page.get_by_role("button", name="Replay")).to_be_visible()
+    expect(ball).to_have_count(0)
+    assert page.locator(".gauge").inner_html() == stroke
+    page.get_by_role("button", name="Restore starting position").press("Enter")
+    expect(ball).to_be_visible()
+    assert float(ball.get_attribute("cx")) == 127
+    assert float(ball.get_attribute("cy")) == 63.5
+
+
+def aim_by_touch(page):
+    page.get_by_role("button", name="Free shot").tap()
+    table = page.locator(".surface").bounding_box()
+    assert table["height"] > table["width"]
+    ball = page.locator(".ball").bounding_box()
+    # Portrait rotates the table clockwise. Screen right points to the top cushion.
+    aim_offset_px = 60
+    page.touchscreen.tap(ball["x"] + aim_offset_px, ball["y"] + ball["height"] / 2)
+    assert abs(float(page.locator("#aim").input_value())) < 1
+    page.get_by_role("button", name="Slow motion, quarter speed").tap()
+    page.get_by_role("button", name="Play", exact=True).tap()
+    min_travel_px = 5
+    page.wait_for_function(
+        "x => document.querySelector('.ball').getBoundingClientRect().x > x",
+        arg=ball["x"] + min_travel_px,
+    )
+    page.get_by_role("button", name="Pause").tap()
+    expect(page.get_by_role("button", name="Resume")).to_be_in_viewport()
+    expect(page.locator(".gauge")).to_be_in_viewport(ratio=1)
+    expect(page.locator(".surface")).to_be_in_viewport(ratio=1)
+    # A short portrait viewport must still show the entire stroke during playback.
+    page.set_viewport_size({"width": 320, "height": 480})
+    expect(page.locator(".gauge")).to_be_in_viewport(ratio=1)
+    expect(page.locator(".gauge span")).to_be_in_viewport(ratio=1)
+
+
 if __name__ == "__main__":
     handler = partial(SimpleHTTPRequestHandler, directory="target/dist")
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         with pw.chromium.launch() as browser:
             page = browser.new_page()
-            page.set_default_timeout(5000)
+            page.set_default_timeout(TIMEOUT_MS)
             Thread(target=server.serve_forever, daemon=True).start()
             try:
-                play_offline(page, f"http://127.0.0.1:{server.server_port}/")
+                url = f"http://127.0.0.1:{server.server_port}/"
+                load_offline(page, url)
+                play_diamond_check(page)
+                set_up_free_shot(page)
+                phone = browser.new_page(
+                    viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+                )
+                phone.set_default_timeout(TIMEOUT_MS)
+                load_offline(phone, url)
+                aim_by_touch(phone)
             finally:
                 server.shutdown()

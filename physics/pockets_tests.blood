@@ -1,0 +1,57 @@
+namespace physics
+
+priv fn aimed_at(start: Point, x: f64, y: f64) -> Shot {
+    let aim = std.f64.atan2(x - start.x, start.y - y) * 180.0 / std.f64.PI
+    shoot(start, aim, 100.0, 0.0, 0.0)
+}
+
+test "aiming through the side opening clears the near jaw from either side" {
+    for x in [77.0f64, 177.0] {
+        let start = Point { x, y: 58.0 }
+        // The first line points into the black pocket but catches the rounded tip.
+        let clip = aimed_at(start, 127.0, -6.5)
+        assert !clip.pocketed && clip.count() >= 2
+        let hit = clip.end(0)
+        assert hit.y < RADIUS && (hit.x - 127.0).abs() > 6.0
+        assert clip.end(1).y > hit.y
+        let clear = aimed_at(start, 127.0, 0.0)
+        assert clear.pocketed && clear.count() == 1
+        assert clear.end(0).y < 0.0
+    }
+}
+
+test "a ball aimed at the corner centre clips the near jaw from either rail" {
+    for (x, y) in [(47.5f64, 22.0f64), (22.0, 47.5)] {
+        let start = Point { x, y }
+        let clip = aimed_at(start, -2.1, -2.1)
+        assert clip.count() >= 2
+        let hit = clip.end(0)
+        assert std.f64.min(hit.x, hit.y) < RADIUS
+        assert std.f64.max(hit.x, hit.y) > 7.55
+        let pot = aimed_at(start, 2.25, 2.25)
+        assert pot.pocketed && pot.count() == 1
+    }
+}
+
+test "a ball inside the mouth can rebound off a straight facing before it falls" {
+    let corner = next_contact(Point { x: 4.8, y: 40.0 }, Point { x: 0.0, y: -1.0 }).get()?
+    assert !corner.pocket && corner.distance > 39.0 && corner.distance < 40.0
+    let normal_tolerance = 0.00001f64
+    assert (corner.normal.x + 0.8).abs() < normal_tolerance
+    assert (corner.normal.y - 0.6).abs() < normal_tolerance
+
+    let d = 0.5f64.sqrt()
+    let side = next_contact(Point { x: 100.0, y: 29.2 }, Point { x: d, y: -d }).get()?
+    assert !side.pocket && side.distance > 44.0 && side.distance < 45.0
+    assert side.normal.x < -0.9 && side.normal.y < -0.35
+}
+
+test "a straight shot can drop into each of the six pockets" {
+    for (x, y, aim) in [
+        (32.0f64, 32.0f64, 315.0f64), (127.0, 32.0, 0.0), (222.0, 32.0, 45.0),
+        (32.0, 95.0, 225.0), (127.0, 95.0, 180.0), (222.0, 95.0, 135.0),
+    ] {
+        let shot = shoot(Point { x, y }, aim, 100.0, 0.0, 0.0)
+        assert shot.pocketed && shot.count() == 1
+    }
+}

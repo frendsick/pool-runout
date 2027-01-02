@@ -1,0 +1,61 @@
+namespace physics
+
+test "tip height and launch speed control the roll to a stop" {
+    let start = Point { x: 64.0, y: 80.0 }
+    let bottom = shoot(start, 0.0, 40.0, 0.0, -2.0)
+    let centre = shoot(start, 0.0, 40.0, 0.0, 0.0)
+    let top = shoot(start, 0.0, 40.0, 0.0, 2.0)
+    let soft = shoot(start, 0.0, 20.0, 0.0, 0.0)
+    assert !top.pocketed && top.count() == 1
+    assert top.end(0).y < centre.end(0).y
+    assert bottom.end(0).y > centre.end(0).y
+    assert soft.end(0).y > centre.end(0).y
+    assert centre.at(centre.duration + 1.0) == centre.end(0)
+    assert centre.at(0.0).y - centre.at(0.1).y > centre.at(1.0).y - centre.at(1.1).y
+}
+
+test "free shots play past the diamond check along the same route" {
+    let drill = diamond_check(.Right, 1.5)
+    let shot = shoot(drill.start, 0.0, LAUNCH_SPEED, 1.5, 0.0)
+    assert shot.count() > 2
+    assert shot.end(0) == drill.end(0)
+    assert shot.end(1) == drill.end(1)
+    assert shot.at(drill.duration + 0.1).y < drill.end(1).y
+}
+
+test "a ball against a cushion can rebound immediately" {
+    let start = Point { x: 72.0, y: RADIUS }
+    let shot = shoot(start, 0.0, 60.0, 0.0, 0.0)
+    assert shot.at(0.0) == start
+    assert shot.at(0.1).y > start.y
+    assert shot.at(shot.duration).y > shot.at(0.1).y
+}
+
+priv fn side_offsets(aim: f64) -> (f64, f64) {
+    // Approach the same spot from one diamond away to keep impact speed fixed.
+    let contact = Point { x: 50.0, y: RADIUS }
+    let start = advance(contact, direction(aim), -DIAMOND)
+    let running = shoot(start, aim, LAUNCH_SPEED, 1.0, 0.0)
+    let plain = shoot(start, aim, LAUNCH_SPEED, 0.0, 0.0)
+    let check = shoot(start, aim, LAUNCH_SPEED, -1.0, 0.0)
+    assert running.end(0) == plain.end(0) && plain.end(0) == check.end(0)
+
+    // Compare the paths where they first reach the opposite long rail.
+    for point in [running.end(1), plain.end(1), check.end(1)] {
+        assert (point.y - (WIDTH - RADIUS)).abs() < POSITION_TOLERANCE_CM
+    }
+    (running.end(1).x - plain.end(1).x, plain.end(1).x - check.end(1).x)
+}
+
+test "running and check side deflect the rebound less at glancing angles" {
+    let (right, left) = side_offsets(0.0)
+    let (running, check) = side_offsets(25.0)
+    let (grazing_run, grazing_check) = side_offsets(50.0)
+    assert right > running && running > grazing_run && grazing_run > 0.0
+    assert left > check && check > grazing_check && grazing_check > 0.0
+}
+
+test "a rolling ball with no contact travels until it stops" {
+    let (distance, duration, speed) = travel(24.0, 24.0, .None)
+    assert distance == 24.0 && duration == 2.0 && speed == 0.0
+}
