@@ -45,3 +45,21 @@ Use a fixed seed with `verify.property`. Replay a failure and inspect the smalle
 **Motion and layout.** When a change affects playback, compare the shot with the [reference clips](references/README.md#shot-playback) at playing speed. Use slow motion to inspect contact and rebounds. For [table and control changes](DESIGN.md), check the whole table and try the controls with a keyboard on desktop and by touch on a portrait phone.
 
 **Solver.** As the solver develops, use [paired layouts](SCENARIOS.md) to check how the recommendation changes. Move the 9 across the pocket line of the 8. When both routes are equally clear, the preferred side should switch. Allow different finishes that give the player the same useful angle. Avoid checking exact scores or entire trajectories.
+
+## Shot input contracts
+
+Use a [refinement type](https://github.com/anomalyco/blood/blob/v0.0.30/docs/guide/language.md) when several callers need the same guarantee about a value and can pass the checked value on. Keep `requires` for a rule specific to one operation or a relationship between arguments. Validate input before calling the function. A failed precondition can trap.
+
+Keep the current [physics contracts](../physics/shot.blood) on `shoot` and `diamond_check`.
+
+| Input | Physics limit | Reason to keep the check here |
+| --- | --- | --- |
+| Launch speed | Greater than 0 and at most 350 cm/s | Only `shoot` accepts a launch speed from the caller. A ball in motion can slow to zero. |
+| Diamond check spin | 0 to 2 tips | The drill takes the magnitude and the side separately. |
+| Side and height | −2 to 2 tips each | Both use the same signed offset. Consider a shared type if another operation needs it. |
+
+The [speed slider](../app/controls.blood) starts at 10 cm/s. A launch at 5 cm/s is valid in the simulation. Keep the slider limits in the controls. Reject malformed or out-of-range input before sending `Adjust` so the stroke, elapsed time, and playback state stay unchanged.
+
+Blood 0.0.30 accepted all three `f64` bounds in a native test. Using `Type.check(value)` in the input handler returned `.None` for invalid values and let playback continue. Direct construction can trap.
+
+With the [pinned blood-web version](../app/package.blood), deriving `web.Wire` for a struct with any of these refined fields failed because the field type had no `web.Wire` implementation. Keep `f64` in `State` and `Stroke`. Reconsider a migration when the type saves repeated checks and valid values can round-trip through the wire format while invalid values fail safely.
