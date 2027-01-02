@@ -105,7 +105,14 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .ball { fill: url(#ivory) }
 .object-ball { fill: url(#object) }
 .object-ball .spot { fill: #fff }
-.object-ball .number { fill: #151718; font: 800 2.8px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central }
+.object-ball .number {
+  fill: #151718;
+  font: 800 2.8px system-ui, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  -webkit-user-select: none;
+  user-select: none;
+}
 .ball, .object-ball { filter: drop-shadow(0 .72px .55px #001427cf) }
 .cue { fill: #be8143; filter: drop-shadow(.3px 0 .4px #001728) }
 .cue path:nth-child(2) { stroke: #f6cf8b; stroke-width: .5 }

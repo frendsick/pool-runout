@@ -106,6 +106,19 @@ def play_contact_drill(page):
         })"""
     )
 
+    # Aiming across the cloth above the 1 must not select its number.
+    ball = one.bounding_box()
+    x = ball["x"] + ball["width"] / 2
+    y = ball["y"] - 30
+    page.mouse.move(x - 45, y)
+    page.mouse.down()
+    aim = page.locator("#aim")
+    assert float(aim.input_value()) < 0
+    page.mouse.move(x + 45, y)
+    page.mouse.up()
+    assert float(aim.input_value()) > 0
+    assert page.evaluate("getSelection().toString()") == ""
+
 
 def replay_by_touch(page):
     page.get_by_role("button", name="Contact", exact=True).tap()
