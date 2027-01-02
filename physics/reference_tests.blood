@@ -7,7 +7,7 @@ priv fn power_follow(speed: f64) -> Shot {
 }
 
 test "power follow accelerates off the cut and crosses the table after two cushions" {
-    let shot = power_follow(270.0)
+    let shot = power_follow(285.0)
     let four = shot.object.get()?
     let pocket = four.at(shot.duration)
     assert four.pocketed && pocket.x > 248.0 && pocket.y < 6.0

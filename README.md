@@ -22,7 +22,7 @@ Drag the slider or use the arrow keys to adjust sidespin in hundredths of a tip.
 
 Select Free shot. Drag the cue ball into position, then tap or click the cloth to aim. You can also use the arrow keys on each slider. X and Y follow the [table coordinates](docs/PHYSICS.md#setting-up-the-shots) even when the table turns on a phone. At 0° the cue points towards the top long rail. Positive angles turn clockwise.
 
-Set the launch speed in steps of 0.01 m/s. Side and Height move the tip mark in fractions of a tip. Positive values move it right and up, respectively. The gauge and tip mark show the initial stroke throughout playback.
+Set the launch speed from 0.10 to 4.50 m/s in steps of 0.01 m/s. Side and Height move the tip mark in fractions of a tip. Positive values move it right and up, respectively. The gauge and tip mark show the initial stroke throughout playback.
 
 The white line follows the centre of the ball. A green ring marks where it stops. An orange ring marks a scratch. Try a shot from X 77 cm and Y 58 cm at 1.00 m/s with both spin sliders at zero. Aim at 38° and the ball clips the near jaw of the top side pocket. At 41° it clears the jaw and drops in.
 
@@ -83,7 +83,7 @@ To play on a phone on the same trusted network, replace `127.0.0.1` in the comma
 
 ## Test the shot
 
-Run `blood test physics --engine native` to check the shot without a browser. The [diamond check](docs/references/diamond-check.mp4) sets the rebound speed and angle for a square approach. The other [clips](docs/references/README.md#shot-playback) give estimates for rolling resistance and spin loss. With running side, the ball slides briefly after the rebound. Check side takes speed off at the cushion.
+Run `blood test physics --engine native` to check the shot without a browser. The [diamond check](docs/references/diamond-check.mp4) sets the rebound speed and angle for a square approach. [Rolling resistance](docs/PHYSICS.md#rolling-resistance) comes from published pool measurements. On a glancing hit, the ball generally keeps more speed and spin for the next cushion. Try [running and check side](docs/PHYSICS.md#sidespin-at-a-cushion) on the same line to compare the rebounds.
 
 At contact, the balls exchange the components of their velocities along the line between their centres. The model ignores friction between the balls. After a very slow repeat contact, both balls resume rolling to avoid a series of tiny impacts.
 

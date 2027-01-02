@@ -6,31 +6,32 @@ pub const WIDTH: f64 = 127.0
 pub const DIAMOND: f64 = LENGTH / 8.0
 pub const RADIUS: f64 = 5.715 / 2.0
 pub const LAUNCH_SPEED: f64 = 165.0
-pub const MAX_SPEED: f64 = 350.0
+// Covers the hard draw in docs/PHYSICS.md, rounded to the top of the power range.
+pub const MAX_SPEED: f64 = 450.0
 pub const MAX_TIPS: f64 = 2.0
 pub const TIP_OFFSET_IN_RADII: f64 = 0.25
 
 priv const DIAMOND_START_Y: f64 = 89.0
 priv const SLIDE_DECEL: f64 = 196.0
-// Rolling speed falls by about 13.3 cm/s each second on the long runs
-// in docs/references/power-follow.mp4 and three-rails.mp4.
-priv const ROLL_DECEL: f64 = 13.3
+// Marlow’s mean for rolling pool balls, 0.016 g in cm/s². See docs/PHYSICS.md.
+priv const ROLL_DECEL: f64 = 15.7
 // For a solid sphere, 5/7 of an impulse to the centre survives the slide.
 priv const ROLL_FRACTION: f64 = 5.0 / 7.0
 
-// Fitted to the first two square rebounds in docs/references/diamond-check.mp4.
-// One tip moves the finish about one diamond across the width of the table.
-priv const REBOUND_SLOPE_PER_TIP: f64 = 0.262
-
-// Keep 76% of the speed on a square hit. Estimate spin carry and slide
-// loss from the first two rebounds in three-rails.mp4. The drag per tip
-// and its cap approximate the short return in reverse-spin.mp4.
-priv const GRAZING_SPEED_RETENTION: f64 = 0.95
-priv const EXTRA_SQUARE_SPEED_LOSS: f64 = 0.19
-priv const SPIN_RETENTION: f64 = 0.8
-priv const RUNNING_SLIDE_LOSS: f64 = 0.08
-priv const CHECK_DRAG_CM_S: f64 = 100.0
-priv const MAX_CHECK_LOSS: f64 = 0.4
+// A solid sphere has I = 2/5 mR². An impulse one radius off centre
+// changes the surface speed from spin by 5/2 times the centre speed change.
+priv const INVERSE_INERTIA: f64 = 5.0 / 2.0
+// The nose is 64% of a diameter above the bed (docs/PHYSICS.md).
+// Relative to the ball centre, its vertical and horizontal offsets in radii are
+// 0.28 and sqrt(1 - 0.28²). This height fits the two square diamond checks.
+priv const NOSE_HEIGHT: f64 = 0.28
+priv const NOSE_ARM: f64 = 0.96
+// Fit one diamond of deflection per tip in diamond-check.mp4. The
+// two-tip shot needs almost 40% of incoming normal speed along the rail.
+priv const SQUARE_SPEED_LOSS: f64 = 0.237
+priv const MAX_TANGENTIAL_TRANSFER: f64 = 0.4
+// Fit the short check in reverse-spin.mp4 and slide in three-rails.mp4.
+priv const MAX_SPIN_DRAG: f64 = 0.5
 
 @derive(Copy, Eq, Show)
 pub enum Side { Left, Right }
@@ -153,7 +154,7 @@ priv struct Phase {
 
 priv struct Ball {
     path: Path
-    spin: f64 = 0.0
+    spin: f64 = 0.0 // Signed surface speed in cm/s from sidespin.
     phase: Option<Phase> = .None
 }
 
@@ -236,30 +237,63 @@ priv fn Ball.record(mut b: Ball, time: f64) {
     b.path.duration = time
 }
 
-priv fn Ball.rebound(mut b: Ball, time: f64, m: Motion, n: Point) {
-    let incoming = m.velocity.length()
-    if incoming <= CONTACT_EPSILON { return }
-    let dir = m.velocity.scale(1.0 / incoming)
-    // On grazing hits the cushion grips the ball less.
-    let normal = -dir.dot(n)
-    let tangent = dir.x * n.y - dir.y * n.x
-    let grip = normal * normal
-    let along = tangent + REBOUND_SLOPE_PER_TIP * b.spin * grip
-    let length = (normal * normal + along * along).sqrt()
-    let outgoing = Point {
-        x: (normal * n.x + along * n.y) / length
-        y: (normal * n.y - along * n.x) / length
-    }
-    // Check side kills pace at the cushion. With running side the ball
-    // leaves fast, then slides briefly before settling into roll.
-    let running = b.spin * tangent * grip
-    let check_loss = std.f64.min(incoming * MAX_CHECK_LOSS, CHECK_DRAG_CM_S * std.f64.max(0.0, -running))
-    let pace = incoming * (GRAZING_SPEED_RETENTION - EXTRA_SQUARE_SPEED_LOSS * grip) - check_loss
-    let slide_loss = incoming * RUNNING_SLIDE_LOSS * std.f64.max(0.0, running)
-    let velocity = outgoing.scale(pace)
-    let rolling = outgoing.scale(pace - slide_loss)
-    b.spin *= SPIN_RETENTION
-    b.launch(time, m.start, velocity, rolling)
+// Recover the surface velocity due to follow or draw from the velocity
+// the ball would reach at the end of its slide.
+priv fn roll_speed(velocity: Point, rolling: Point) -> Point {
+    advance(velocity, rolling.minus(velocity), 1.0 / (1.0 - ROLL_FRACTION))
+}
+
+// Twice the kinetic energy per unit mass, including horizontal and vertical spin.
+priv fn energy(velocity: Point, rotation: Point, spin: f64) -> f64 {
+    velocity.dot(velocity) + (rotation.dot(rotation) + spin * spin) / INVERSE_INERTIA
+}
+
+priv fn rebound(mut b: Ball, time: f64, m: Motion, rolling: Point, n: Point) {
+    let speed_squared = m.velocity.dot(m.velocity)
+    if speed_squared <= CONTACT_EPSILON * CONTACT_EPSILON { return }
+    let tangent = Point { x: n.y, y: -n.x }
+    let normal = m.velocity.dot(n).abs()
+    let along = m.velocity.dot(tangent)
+    let grip = normal * normal / speed_squared
+
+    // The cushion touches above centre, so follow and draw affect slip too.
+    let rotation = roll_speed(m.velocity, rolling)
+    let surface = along + NOSE_HEIGHT * rotation.dot(tangent)
+    let side = NOSE_ARM * b.spin
+    let slip = side - surface
+
+    // A rolling ball's surface at the nose moves (1 + h) times as
+    // fast as its centre, where h is the nose height above centre in radii.
+    let nose_ratio = 1.0 + NOSE_HEIGHT
+    let mismatch = slip / nose_ratio
+    let limit = MAX_TANGENTIAL_TRANSFER * normal
+    let transfer = std.f64.clamp(grip * mismatch / (1.0 + INVERSE_INERTIA), -limit, limit)
+
+    // Recover the impulse per unit mass for the sidespin change. Of an
+    // impulse J, 5/7 J survives in roll from translation. The torque from
+    // hitting above centre contributes another 5/7 hJ through forward roll.
+    let impulse = transfer / (ROLL_FRACTION * nose_ratio)
+    let spin = b.spin - NOSE_ARM * INVERSE_INERTIA * impulse
+    let away = normal * (1.0 - SQUARE_SPEED_LOSS * grip)
+    let outgoing = advance(n.scale(away), tangent, along + transfer)
+
+    // Check side loses pace at impact. Excess running side adds pace,
+    // then the ball slides briefly before settling into roll.
+    let check = std.f64.max(0.0, -surface * side / speed_squared)
+    let running = std.f64.max(0.0, surface * slip / speed_squared)
+    let velocity = outgoing.scale(1.0 - grip * std.f64.min(MAX_SPIN_DRAG, check))
+    let target = velocity.scale(1.0 - grip * std.f64.min(MAX_SPIN_DRAG, running * running))
+    // A grazing contact cannot turn a sliding ball into a rolling one.
+    let slide = rolling.dot(tangent) - along
+    let rolling_out = advance(target, tangent, slide * (1.0 - grip))
+
+    // The fitted losses assume a rolling approach. If the ball is still
+    // sliding, it may lack the forward rotation assumed by the rebound.
+    let before = energy(m.velocity, rotation, b.spin)
+    let after = energy(velocity, roll_speed(velocity, rolling_out), spin)
+    let scale = if after > before { (before / after).sqrt() } else { 1.0 }
+    b.spin = spin * scale
+    b.launch(time, m.start, velocity.scale(scale), rolling_out.scale(scale))
 }
 
 priv fn Ball.finish(mut b: Ball, drill: bool = false) {
@@ -273,7 +307,9 @@ priv fn Ball.finish(mut b: Ball, drill: bool = false) {
         .Roll => b.launch(time, m.start, m.velocity, m.velocity, !phase.motion.bends(time - phase.begin)),
         .Rail(hit) => {
             if hit.pocket { b.path.pocketed = true }
-            else if !drill || b.path.count() < 2 { b.rebound(time, m, hit.normal) }
+            else if !drill || b.path.count() < 2 {
+                rebound(mut b, time, m, phase.rolling ?? m.velocity, hit.normal)
+            }
         },
     }
 }
@@ -377,9 +413,8 @@ priv fn play_pair(mut cue: Ball, mut object: Ball) {
 }
 
 priv fn trace(start: Point, aim: f64, speed: f64, side: f64, height: f64, drill: bool, object: Option<Point>) -> Shot {
-    // For the same tip offset a faster stroke imparts more spin. Express
-    // it in tips at the diamond check speed so the square fit still applies.
-    let cue = Ball { path: Path { start }, spin: side * (speed / LAUNCH_SPEED) }
+    let spin = side * TIP_OFFSET_IN_RADII * speed * INVERSE_INERTIA
+    let cue = Ball { path: Path { start }, spin }
     let velocity = direction(aim).scale(speed)
     let rolling = velocity.scale(ROLL_FRACTION * (1.0 + height * TIP_OFFSET_IN_RADII))
     cue.launch(0.0, start, velocity, rolling)

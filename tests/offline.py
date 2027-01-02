@@ -51,6 +51,8 @@ def set_up_free_shot(page):
     page.locator("#aim").press("Home")
     speed = page.get_by_role("slider", name="Speed")
     speed.press("End")
+    expect(speed).to_have_attribute("aria-valuetext", "4.50 m/s")
+    speed.fill("350")
     speed.press("ArrowLeft")
     expect(speed).to_have_attribute("aria-valuetext", "3.49 m/s")
     speed.press("ArrowRight")

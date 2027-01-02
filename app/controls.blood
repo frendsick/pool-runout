@@ -15,7 +15,7 @@ priv fn toggle(mut v: web.View<Msg>, key: str, name: str, pressed: bool, action:
 // the pocket openings here and the strokes in the reference clips.
 priv fn presets(mut v: web.View<Msg>, current: Setup) {
     let follow = Setup {
-        cue: Stroke { x: 201.7, y: 39.2, aim: 57.2, speed: 270.0, height: 2.0 },
+        cue: Stroke { x: 201.7, y: 39.2, aim: 57.2, speed: 285.0, height: 2.0 },
         object_x: 218.3, object_y: 28.0, ball: .Four,
     }
     let reverse = Setup {

@@ -1,0 +1,88 @@
+namespace physics
+
+// Impact on the top rail. Positive spin is right, in cm/s at the equator.
+priv fn off_top(along: f64, normal: f64, spin: f64) -> (Point, f64) fails { std.NotFound } {
+    let start = Point { x: 60.0, y: RADIUS }
+    let ball = Ball { path: Path { start }, spin }
+    let incoming = Motion { start, velocity: Point { x: along, y: -normal } }
+    rebound(mut ball, 0.0, incoming, incoming.velocity, Point { x: 0.0, y: 1.0 })
+    let phase = ball.phase.get()?
+    (phase.motion.velocity, ball.spin)
+}
+
+test "rail friction checks a plain ball and imparts running side" {
+    let (out, spin) = off_top(60.0, 80.0, 0.0)?
+    assert out.x > 0.0 && out.x / out.y < 0.75
+    assert spin > 0.0
+}
+
+test "running side cancels slip then drives the ball along the rail" {
+    // At 64% nose height, rolling at 60 cm/s along the rail and spinning
+    // at 80 cm/s produce equal and opposite surface speeds at contact.
+    let (matched, spin) = off_top(60.0, 80.0, 80.0)?
+    assert matched.x == 60.0 && spin == 80.0
+    assert matched.y > 0.0 && matched.y < 80.0
+    let (faster, remaining) = off_top(60.0, 80.0, 120.0)?
+    assert faster.x > 60.0 && remaining < 120.0
+    assert faster.x / faster.y > matched.x / matched.y
+}
+
+test "grazing check loses less speed and less spin than steep check" {
+    let (steep, steep_spin) = off_top(28.0, 96.0, -60.0)?
+    let (grazing, grazing_spin) = off_top(96.0, 28.0, -60.0)?
+    let (plain, _) = off_top(96.0, 28.0, 0.0)?
+    assert grazing_spin < steep_spin && grazing_spin > -60.0
+    assert grazing.length() > steep.length() && grazing.length() < plain.length()
+    assert (grazing.y / grazing.x - 28.0 / 96.0).abs() < 0.02
+}
+
+test "a rolling object ball checks off the cushion without applied side" {
+    let start = Point { x: 30.0, y: 60.0 }
+    let ball = advance(start, direction(30.0), 20.0)
+    let shot = shoot(start, 30.0, 160.0, 0.0, 1.6, .Some(ball))
+    let object = shot.object.get()?
+    let rail = object.end(0)
+    assert (rail.y - RADIUS).abs() < POSITION_TOLERANCE_CM
+    let before = rail.minus(ball)
+    let after = object.end(1).minus(rail)
+    let mirror_x = after.y * before.x / -before.y
+    assert after.x > 0.0 && after.x < mirror_x - POSITION_TOLERANCE_CM
+}
+
+test "follow and draw affect an angled hit while the ball is sliding" {
+    let start = Point { x: 60.0, y: RADIUS }
+    let draw = shoot(start, 30.0, 160.0, 0.0, -2.0).cue
+    let follow = shoot(start, 30.0, 160.0, 0.0, 2.0).cue
+    // Compare the rebound before cloth friction has time to change the angle.
+    let first_ms = 0.001f64
+    assert draw.at(first_ms).x > follow.at(first_ms).x
+}
+
+test "a grazing roll cannot gain more energy than sidespin releases" {
+    let (out, spin) = off_top(100.0, 1.0, 140.0)?
+    assert out.x > 100.0 && spin < 140.0
+    // Energy in units of m/10 for a rolling sphere with sidespin.
+    let before = 7.0 * (100.0 * 100.0 + 1.0) + 2.0 * 140.0 * 140.0
+    assert 7.0 * out.dot(out) + 2.0 * spin * spin <= before
+}
+
+test "a grazing hit during a slide preserves the remaining slide along the rail" {
+    let start = Point { x: 50.0, y: RADIUS }
+    let parallel = shoot(start, 90.0, 50.0, 0.0, 0.0).cue
+    let graze = shoot(start, 89.9, 50.0, 0.0, 0.0).cue
+    assert (graze.at(graze.duration).x - parallel.at(parallel.duration).x).abs() < 0.01
+}
+
+test "the cushion cannot supply the energy to turn a sliding ball into a rolling one" {
+    let start = Point { x: 60.0, y: RADIUS }
+    let incoming = Motion { start, velocity: Point { x: 76.0, y: -65.0 } }
+    // A centre-height hit with one tip of side. The ball has no forward roll yet.
+    let ball = Ball { path: Path { start }, spin: 62.5 }
+    rebound(mut ball, 0.0, incoming, incoming.velocity.scale(5.0 / 7.0), Point { x: 0.0, y: 1.0 })
+    let phase = ball.phase.get()?
+    let v = phase.motion.velocity
+    let rolling = phase.rolling ?? v
+    let rotation = advance(v, rolling.minus(v), 3.5)
+    let before = 5.0 * (76.0 * 76.0 + 65.0 * 65.0) + 2.0 * 62.5 * 62.5
+    assert 5.0 * v.dot(v) + 2.0 * (rotation.dot(rotation) + ball.spin * ball.spin) <= before
+}
