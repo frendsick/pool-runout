@@ -6,7 +6,7 @@ Keep the whole table in view. The [desktop and phone references](references/READ
 
 Show the cue ball's path to contact, the object ball's path to the pocket, and the cue ball's route to its intended finish. Use a solid line for the cue ball and a dashed line for the object ball. Small arrowheads should make the direction clear.
 
-Keep the corner facings mostly straight, with a small radius where each cushion nose meets the jaw. At a side pocket, show the two facing jaws and the opening between them. The cushion edges should lead into the pocket without a step or a flat lip across the mouth.
+Keep the corner facings mostly straight, with a small radius where each cushion nose meets the jaw. At a side pocket, the jaws flare slightly toward the cloth. The drawing and collision model use a 104.25° cut on each side, within the [WPA recommendation](https://wpapool.com/wp-content/uploads/2024/01/RECOMMENDED-EQUIPMENT-SPECIFICATIONS.pdf#page=4). The cushion edges should lead into the pocket without a step or a flat lip across the mouth.
 
 For an angled pot, aim the arrow through the opening as seen from the object ball. Check the path by sliding a ball-sized circle along the arrow. If its edge clips the near jaw, the aim is wrong even if the arrow points at the centre of the pocket. Repeat from the opposite side and check both corner and side pockets.
 
