@@ -117,7 +117,7 @@ test "the 7 rolls off the bottom cushion and keeps a useful angle through speed 
     let pattern = recommend(layout).get()?
     let seven = pattern.seven
     assert seven.height > 0.0 && seven.height <= 1.6 && seven.side == 0.0
-    for (first, second) in [(0.95f64, 1.0f64), (1.0, 1.0), (1.05, 1.0), (1.0, 0.95), (1.0, 1.05)] {
+    for first in [0.95f64, 1.0, 1.05] {
         let shot = shoot(seven.start, seven.aim, seven.speed * first, seven.side, seven.height, .Some(seven.object))
         assert shot.object.get()?.pocketed && !shot.cue.pocketed
         let bottom = false
@@ -128,16 +128,30 @@ test "the 7 rolls off the bottom cushion and keeps a useful angle through speed 
         let start = shot.cue.at(shot.duration)
         let cut = std.f64.atan2(127.0 - start.x, start.y - 48.715) * 180.0 / std.f64.PI
         assert cut >= 15.0 && cut <= 30.0
-        let next = play_from(pattern.eight, start, second)
-        assert next.object.get()?.pocketed && !next.cue.pocketed
-        // No need to force the cue ball to the right rail and back.
-        assert next.cue.cushions == 0
-        let leave = next.cue.at(next.duration)
-        let gap = leave.minus(layout.nine).length()
-        assert leave.x > 127.0 && gap > 35.0 && gap < 65.0
-        let last = play_from(pattern.nine, leave, 1.0)
-        assert last.object.get()?.pocketed && !last.cue.pocketed
+        for second in [0.95f64, 1.0, 1.05] {
+            let next = play_from(pattern.eight, start, second)
+            assert next.object.get()?.pocketed && !next.cue.pocketed
+            // No need to force the cue ball to the right rail and back.
+            assert next.cue.cushions == 0
+            let leave = next.cue.at(next.duration)
+            let gap = leave.minus(layout.nine).length()
+            assert leave.x > 127.0 && gap > 35.0 && gap < 65.0
+            let last = play_from(pattern.nine, leave, 1.0)
+            assert last.object.get()?.pocketed && !last.cue.pocketed
+        }
     }
+}
+
+test "a long 7 followed by a soft 8 still leaves the mirrored 9" {
+    let layout = layout_with(Point { x: 54.0, y: 25.0 })
+    let pattern = recommend(layout).get()?
+    let first = play_from(pattern.seven, layout.cue, 1.05)
+    let second = play_from(pattern.eight, first.cue.at(first.duration), 0.95)
+    assert second.object.get()?.pocketed && !second.cue.pocketed
+    let leave = second.cue.at(second.duration)
+    assert leave.x < 127.0 && leave.minus(layout.nine).length() > 35.0
+    let last = play_from(pattern.nine, leave, 1.0)
+    assert last.object.get()?.pocketed && !last.cue.pocketed
 }
 
 test "a touch of running side widens the rebound when the 8 is nearer the bottom rail" {

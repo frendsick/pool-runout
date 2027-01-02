@@ -30,6 +30,8 @@ Find two ways to get from the 7 to the same point on the 8. One route enters alo
 
 If one route keeps the cue ball on the useful side of the pocket line across those variations, prefer it when the strokes are otherwise comparable. Check the actual shot on the 8 from each finish.
 
-In the [first pattern](../README.md#play-the-first-pattern), compare the direct route with forward roll off the bottom rail. Vary the speed on the 7 by 5% in each direction and re-aim the same stroke on the 8 from each leave. Check how much room that leaves for the 9. Then play the 7 at the intended speed and vary the speed on the 8. Keep the same pockets throughout. The 9 can need a different stroke to reach its pocket.
+In the [first pattern](../README.md#play-the-first-pattern), compare the direct route with forward roll off the bottom rail. Play the 7 at the intended speed, then 5% softer and 5% harder. From each leave, re-aim the same stroke on the 8 and repeat the speed check. Keep the same pockets throughout. Check how much room that leaves for the 9 and whether a different stroke can still pot it.
 
 Move the 8 from (127, 43) to (127, 53) cm. Compare the natural rebound with a touch of running side. Look for a wider rebound that brings the cue ball closer to the pocket line while keeping enough angle to move right for the 9.
+
+Mirror only the 9 in the starting layout. A slightly harder 7 leaves a longer shot on the 8. Check that the 8 still reaches the top side pocket when played 5% softer.

@@ -219,20 +219,29 @@ priv fn leave_cost(intended: Candidate, actual: Candidate) -> f64 {
     across + std.f64.max(0.0, actual.difficulty - intended.difficulty)
 }
 
-// Vary one speed at a time. Re-aim the same stroke on the 8,
-// keeping the same pockets. A failed continuation costs half a table.
-priv fn speed_risk(seven: Candidate, eight: Candidate, nine: Candidate) -> f64 {
+// A long 7 can turn an otherwise safe, soft 8 into a missed pot.
+// Re-aim from each leave and count the worst single loss of position.
+// A failed continuation costs half a table.
+priv fn speed_risk(seven: Candidate, eight: Candidate, nine: Candidate, budget: Option<f64>) -> f64 {
+    let factors = [1.0 - SPEED_ERROR, 1.0, 1.0 + SPEED_ERROR]
     let worst = 0.0
     let failed = LENGTH / 2.0
-    for factor in [1.0 - SPEED_ERROR, 1.0 + SPEED_ERROR] {
-        let .Some(first) = replay(seven, seven.stroke.start, factor, [eight.stroke.object, nine.stroke.object]) else { return failed }
-        let .Some(second) = replay(eight, first.leave, 1.0, [nine.stroke.object]) else { return failed }
-        let .Some(last) = replay(nine, second.leave, 1.0, []) else { return failed }
-        worst = std.f64.max(worst, leave_cost(eight, second) + leave_cost(nine, last))
-
-        let .Some(varied) = replay(eight, eight.stroke.start, factor, [nine.stroke.object]) else { return failed }
-        let .Some(finish) = replay(nine, varied.leave, 1.0, []) else { return failed }
-        worst = std.f64.max(worst, leave_cost(nine, finish))
+    for first in factors {
+        let start = seven.leave
+        if first != 1.0 {
+            let remaining = [eight.stroke.object, nine.stroke.object]
+            let .Some(opening) = replay(seven, seven.stroke.start, first, remaining) else { return failed }
+            start = opening.leave
+        }
+        for second in factors {
+            if first == 1.0 && second == 1.0 { continue }
+            let .Some(next) = replay(eight, start, second, [nine.stroke.object]) else { return failed }
+            let .Some(last) = replay(nine, next.leave, 1.0, []) else { return failed }
+            worst = std.f64.max(worst, leave_cost(eight, next))
+            worst = std.f64.max(worst, leave_cost(nine, last))
+            // A worse leave can only raise the cost of this route.
+            if budget is .Some(limit) && worst >= limit { return std.f64.min(worst, failed) }
+        }
     }
     std.f64.min(worst, failed)
 }
@@ -256,7 +265,8 @@ pub fn recommend(layout: Layout) -> Option<Pattern> {
             for nine in candidates(eight.leave, layout.nine, [], nine_budget) {
                 let difficulty = subtotal + nine.difficulty
                 if best is .Some(previous) && previous.difficulty <= difficulty { continue }
-                difficulty += speed_risk(seven, eight, nine)
+                let risk_budget = best.map { move b => b.difficulty - difficulty }
+                difficulty += speed_risk(seven, eight, nine, risk_budget)
                 if best is .Some(previous) && previous.difficulty <= difficulty { continue }
                 let pattern = Pattern { seven: seven.stroke, eight: eight.stroke, nine: nine.stroke }
                 best = .Some(RankedPattern { difficulty, pattern })

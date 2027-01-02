@@ -12,7 +12,7 @@ Select Mirror the 9. Only the 9 moves in the starting layout. This time the solv
 
 The [solver](physics/pattern.blood) compares complete runouts using [my stroke preferences](docs/PLAYER.md#choosing-the-stroke). It tries direct pots with up to one cue ball rebound per shot and skips scratches and shots that would move a later ball.
 
-To check the margin for speed errors, the solver plays each of the first two shots 5% softer and 5% harder. It varies one speed at a time and favours routes that still leave a useful angle and enough room for the next stroke.
+The solver plays the 7 at the intended speed, then 5% softer and 5% harder. From each leave, it re-aims the 8 and tries the same three variations. It favours routes that still leave a useful angle and enough room for the next stroke, even when both speeds are off.
 
 ## Play the diamond check
 
