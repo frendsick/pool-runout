@@ -5,14 +5,14 @@ priv const POSITION_TOLERANCE_CM: f64 = 0.00001
 test "keep the launch square at 165 cm/s from the documented diamonds" {
     for side in [Side.Left, Side.Right] {
         let x = if side is .Right { 158.75 } else { 95.25 }
-        let straight = diamond_check(side, 0.0)
+        let straight = diamond_check(side, 0.0).cue
         assert straight.start == Point { x, y: 89.0 }
         assert straight.at(-1.0) == straight.start
         let sample_seconds = 0.0001f64
         let speed = (straight.start.y - straight.at(sample_seconds).y) / sample_seconds
         assert (speed - 165.0).abs() < 0.1
         assert straight.at(straight.duration).x == x
-        let spun = diamond_check(side, 2.0)
+        let spun = diamond_check(side, 2.0).cue
         assert spun.legs[0].duration == straight.legs[0].duration
         for t in [0.0f64, 0.1, 0.4, straight.legs[0].duration] {
             let point = spun.at(t)
@@ -24,7 +24,7 @@ test "keep the launch square at 165 cm/s from the documented diamonds" {
 
 test "one and two tips of right spin reach the next two diamonds" {
     for (tips, expected_cm) in [(1.0f64, 31.75f64), (2.0, 63.5)] {
-        let shot = diamond_check(.Right, tips)
+        let shot = diamond_check(.Right, tips).cue
         let offset = shot.at(shot.duration).x - shot.start.x
         assert (offset - expected_cm).abs() < 1.0
     }
@@ -36,8 +36,8 @@ test "each spin step increases displacement and left mirrors right" {
     let max_step_cm = 0.4f64
     for i in 1..=(2 * steps_per_tip) {
         let tips = i.to_f64() / steps_per_tip.to_f64()
-        let left = diamond_check(.Left, tips)
-        let right = diamond_check(.Right, tips)
+        let left = diamond_check(.Left, tips).cue
+        let right = diamond_check(.Right, tips).cue
         let offset = right.at(right.duration).x - right.start.x
         assert offset > previous && offset - previous < max_step_cm
         previous = offset
@@ -52,7 +52,7 @@ test "each spin step increases displacement and left mirrors right" {
 }
 
 test "play through contact and hold the first opposite rail touch even after a late frame" {
-    let shot = diamond_check(.Right, 1.0)
+    let shot = diamond_check(.Right, 1.0).cue
     let contact_time = shot.legs[0].duration
     assert contact_time > 0.6 && contact_time < 0.8
     assert shot.duration > 2.2 && shot.duration < 2.5

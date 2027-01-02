@@ -64,6 +64,49 @@ def set_up_free_shot(page):
     assert float(ball.get_attribute("cy")) == 63.5
 
 
+def play_contact_drill(page):
+    page.get_by_role("button", name="Contact", exact=True).press("Enter")
+    cue = page.locator(".ball")
+    one = page.locator(".object-ball")
+    expect(one).to_be_visible()
+    expect(page.locator(".object-route")).not_to_have_css("stroke-dasharray", "none")
+    start_y = one.bounding_box()["y"]
+    page.get_by_role("button", name="Slow motion, quarter speed").click()
+    page.get_by_role("button", name="Play", exact=True).click()
+
+    # With stun the cue ball stops at contact while the 1 rolls into the pocket.
+    page.wait_for_function(
+        "y => document.querySelector('.object-ball')?.getBoundingClientRect().y < y",
+        arg=start_y,
+    )
+    expect(page.get_by_role("button", name="Replay")).to_be_visible()
+    expect(one).to_have_count(0)
+    assert abs(float(cue.get_attribute("cy")) - 37.715) < 0.01
+    page.get_by_role("button", name="Restore starting position").click()
+    expect(one).to_be_visible()
+    assert one.bounding_box()["y"] == start_y
+    assert float(cue.get_attribute("cy")) == 57
+
+    # The slider must stop at the last legal step before the cue ball.
+    page.locator("#object-y").press("End")
+    expect(page.locator("#object-y")).to_have_value("51.2")
+    expect(page.locator("#object-y")).to_have_attribute("aria-valuetext", "51.2 cm")
+    page.locator("#object-y").fill("34")
+
+    # A thin cut with follow should preview a curve after contact.
+    page.locator("#object-x").fill("131.3")
+    page.locator("#height").press("End")
+    # A curve is longer than the line between its endpoints.
+    assert page.locator(".route:not(.object-route)").evaluate_all(
+        """paths => paths.some(path => {
+            const length = path.getTotalLength()
+            const start = path.getPointAtLength(0)
+            const end = path.getPointAtLength(length)
+            return length > Math.hypot(end.x - start.x, end.y - start.y) + 0.01
+        })"""
+    )
+
+
 def aim_by_touch(page):
     page.get_by_role("button", name="Free shot").tap()
     table = page.locator(".surface").bounding_box()
@@ -102,6 +145,7 @@ if __name__ == "__main__":
                 load_offline(page, url)
                 play_diamond_check(page)
                 set_up_free_shot(page)
+                play_contact_drill(page)
                 phone = browser.new_page(
                     viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
                 )

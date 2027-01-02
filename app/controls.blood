@@ -23,8 +23,9 @@ priv fn quantity(value: f64, unit: str) -> str {
 }
 
 priv fn gauge(mut v: web.View<Msg>, s: State) {
-    let speed = if s.free { s.stroke.speed } else { physics.LAUNCH_SPEED }
-    let height = if s.free { s.stroke.height } else { 0.0 }
+    let cue = s.current()
+    let speed = if s.mode == .Diamond { physics.LAUNCH_SPEED } else { cue.speed }
+    let height = if s.mode == .Diamond { 0.0 } else { cue.height }
     let sweep_degrees = 280.0f64
     let pace_degrees = speed * sweep_degrees / physics.MAX_SPEED
     let percent_per_tip = 50.0 * physics.TIP_OFFSET_IN_RADII
@@ -55,7 +56,8 @@ priv fn slider(
             v.attr("max", number(high))
             v.attr("step", number(step))
             v.attr("aria-valuetext", reading)
-            v.attr("style", "--amount:${(value - low) / (high - low) * 100.0}%")
+            let amount = if high > low { (value - low) / (high - low) * 100.0 } else { 0.0 }
+            v.attr("style", "--amount:${amount}%")
             v.value(number(value))
             v.on(web.INPUT) { e =>
                 let x = std.num.parse_f64(e.value) catch { std.Malformed { .. } => return .None }
@@ -65,13 +67,46 @@ priv fn slider(
     }
 }
 
-priv fn free_controls(mut v: web.View<Msg>, cue: Stroke) {
-    let position_step = 1.0 / POSITION_STEPS_PER_CM
+// End the range at the last legal step before the other ball. Rejecting a
+// browser input after the thumb moves would leave it out of sync with the table.
+priv fn position_slider(
+    mut v: web.View<Msg>, control: Control, key: str, label: str, value: f64,
+    span: f64, other: Option<(f64, f64)> = .None,
+) {
+    let low = INSET
+    let high = span - INSET
+    let steps = POSITION_STEPS_PER_CM
+    if other is .Some(ball) {
+        let (centre, offset) = ball
+        let diameter = 2.0 * physics.RADIUS
+        if offset.abs() < diameter {
+            let clearance = (diameter * diameter - offset * offset).sqrt()
+            if value < centre {
+                high = ((centre - clearance) * steps).floor() / steps
+            } else {
+                low = ((centre + clearance) * steps).ceil() / steps
+            }
+        }
+    }
+    slider(mut v, control, key, label, value, low, high, 1.0 / steps, "${number(value)} cm")
+}
+
+priv fn free_controls(mut v: web.View<Msg>, s: State) {
+    let cue = s.current()
     let aim_step = 1.0 / AIM_STEPS_PER_DEGREE
     let min_speed = 10.0f64
     v.div(class: "settings") { v =>
-        slider(mut v, .X, "x", "X", cue.x, INSET, physics.LENGTH - INSET, position_step, "${number(cue.x)} cm")
-        slider(mut v, .Y, "y", "Y", cue.y, INSET, physics.WIDTH - INSET, position_step, "${number(cue.y)} cm")
+        if s.mode == .Contact {
+            let dx = cue.x - s.object_x
+            let dy = cue.y - s.object_y
+            position_slider(mut v, .X, "x", "Cue X", cue.x, physics.LENGTH, .Some((s.object_x, dy)))
+            position_slider(mut v, .Y, "y", "Cue Y", cue.y, physics.WIDTH, .Some((s.object_y, dx)))
+            position_slider(mut v, .ObjectX, "object-x", "Object X", s.object_x, physics.LENGTH, .Some((cue.x, dy)))
+            position_slider(mut v, .ObjectY, "object-y", "Object Y", s.object_y, physics.WIDTH, .Some((cue.y, dx)))
+        } else {
+            position_slider(mut v, .X, "x", "X", cue.x, physics.LENGTH)
+            position_slider(mut v, .Y, "y", "Y", cue.y, physics.WIDTH)
+        }
         slider(mut v, .Aim, "aim", "Aim", cue.aim, -180.0, 180.0, aim_step, "${number(cue.aim)}°")
         slider(mut v, .Speed, "speed", "Speed", cue.speed, min_speed, physics.MAX_SPEED, 1.0, "${number(cue.speed)} cm/s")
         slider(mut v, .Side, "side", "Side", cue.side, -physics.MAX_TIPS, physics.MAX_TIPS, TIP_STEP, quantity(cue.side, "tip"))
