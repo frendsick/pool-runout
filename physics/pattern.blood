@@ -15,6 +15,7 @@ pub struct PlannedShot {
     pub aim: f64
     pub speed: f64
     pub height: f64
+    pub side: f64 = 0.0
 }
 
 @derive(Copy, Show)
@@ -24,89 +25,243 @@ pub struct Pattern {
     pub nine: PlannedShot
 }
 
+// Distances and stroke preferences from docs/PLAYER.md and docs/POOL.md.
+// Score difficulty in centimetres of equivalent straight pot.
+priv const COMFORTABLE_CM: f64 = 50.0
+priv const SHORT_POT_CM: f64 = 100.0
+priv const MOVE_ANGLE: f64 = 15.0
+priv const MODERATE_CUT: f64 = 30.0
+priv const TOUCH_OF_SIDE: f64 = 0.25
+priv const NATURAL_ROLL: f64 = 1.0 / (TIP_OFFSET_IN_RADII * INVERSE_INERTIA)
+priv const SPEED_ERROR: f64 = 0.05
+
+@derive(Copy)
+priv struct Pot {
+    start: Point
+    object: Point
+    pocket: Point
+    aim: f64
+    cut: f64
+    gap: f64
+    run: f64
+    difficulty: f64
+}
+
 @derive(Copy)
 priv struct Candidate {
     stroke: PlannedShot
+    pocket: Point
     leave: Point
     difficulty: f64
 }
 
-priv fn direct_pot(shot: Shot, remaining: [Point]) -> bool {
-    let .Some(object) = shot.object else { return false }
-    if !object.pocketed || object.count() != 1 || shot.cue.pocketed { return false }
-    // Restrict this search to cue ball routes without a cushion.
-    for leg in shot.cue.legs {
-        if !on_table(leg.end, RADIUS + CONTACT_EPSILON) { return false }
-    }
-    for ball in remaining {
-        if !clear_path(shot.cue, ball) || !clear_path(object, ball) { return false }
-    }
-    true
+@derive(Copy)
+priv struct RankedPattern {
+    difficulty: f64
+    pattern: Pattern
 }
 
-priv fn try_pocket(mut choices: Vec<Candidate>, start: Point, object: Point, pocket: Point, remaining: [Point]) {
+priv fn Point.cross(p: Point, q: Point) -> f64 { p.x * q.y - p.y * q.x }
+
+// A longer pot magnifies errors in the aim. Allow more room on a short pot,
+// but charge extra for a crowded stroke or a reach beyond half a table.
+priv fn pot_difficulty(gap: f64, distance: f64, cosine: f64) -> f64 {
+    let extra = gap - COMFORTABLE_CM
+    let spacing = if extra < 0.0 { -extra } else { extra * distance / SHORT_POT_CM }
+    let reach = std.f64.max(0.0, gap - LENGTH / 2.0)
+    (distance + COMFORTABLE_CM + spacing + reach) / cosine
+}
+
+priv fn aim_pot(start: Point, object: Point, pocket: Point, remaining: [Point]) -> Option<Pot> {
+    if !can_place(start, object) { return .None }
     let line = pocket.minus(object)
     let distance = line.length()
     let normal = line.scale(1.0 / distance)
-    let .Some(hit) = next_contact(object, normal) else { return }
-    if !hit.pocket { return }
+    let .Some(hit) = next_contact(object, normal) else { return .None }
+    if !hit.pocket { return .None }
     // Put the cue ball one diameter behind the object at impact.
     let contact = advance(object, normal, -2.0 * RADIUS)
     let approach = contact.minus(start)
     let run = approach.length()
-    if !on_table(contact) || run <= CONTACT_EPSILON { return }
-    let cosine = approach.dot(normal) / run
-    if cosine <= 0.0 { return }
+    if !on_table(contact) || run <= CONTACT_EPSILON { return .None }
+    let along = approach.dot(normal)
+    if along <= 0.0 { return .None }
     let aim = std.f64.atan2(approach.x, -approach.y) * 180.0 / std.f64.PI
-    // Estimate difficulty in equivalent centimetres of straight pot. A cut
-    // reduces the effective target by the cosine of the angle. Allow room
-    // for the stroke at about 50 cm (docs/PLAYER.md).
-    let comfortable_cm = 50.0f64
-    let offset = (start.minus(object).length() - comfortable_cm).abs()
-    let difficulty = (distance + comfortable_cm + offset) / cosine
-    // Keep roughly the same rolling distances on slower cloth (docs/PHYSICS.md).
-    for speed in [100.0f64, 130.0, 165.0, 195.0, 230.0, 260.0] {
-        for height in [0.0f64, -1.0, -2.0] {
-            let shot = shoot(start, aim, speed, 0.0, height, .Some(object))
-            if !direct_pot(shot, remaining) { continue }
-            let stroke = PlannedShot { start, object, aim, speed, height }
-            choices.push(Candidate { stroke, leave: shot.cue.at(shot.duration), difficulty })
-            // On the 9 we only need one successful stroke per pocket.
-            if remaining.len() == 0 { return }
+    let cut = std.f64.atan2(approach.cross(normal), along) * 180.0 / std.f64.PI
+    let gap = start.minus(object).length()
+    let difficulty = pot_difficulty(gap, distance, along / run)
+    // If a stop leaves the next ball within easy reach, a straight pot is fine.
+    // For sideways travel prefer a cut towards it, up to 15° (docs/POOL.md).
+    if remaining.len() > 0 {
+        let next = remaining[0].minus(object)
+        let sideways = next.cross(normal)
+        let travel = std.f64.max(0.0, sideways.abs() - COMFORTABLE_CM)
+        let useful_cut = if sideways > 0.0 { cut } else { -cut }
+        difficulty += travel * (1.0 - std.f64.clamp(useful_cut / MOVE_ANGLE, -1.0, 1.0))
+    }
+    .Some(Pot { start, object, pocket, aim, cut, gap, run, difficulty })
+}
+
+// During the slide v² = v₀² - 2ad. For stun, the rolling velocity at
+// launch must equal the part of the incoming speed lost on a full hit.
+priv fn stun_height(run: f64, speed: f64) -> Option<f64> {
+    let fraction_squared = 1.0 - 2.0 * SLIDE_DECEL * run / (speed * speed)
+    if fraction_squared < 0.0 { return .None }
+    let height = (fraction_squared.sqrt() - 1.0) / TIP_OFFSET_IN_RADII
+    if height < -MAX_TIPS { .None } else { .Some(height) }
+}
+
+priv fn stroke_cost(p: Pot, stroke: PlannedShot, cushions: u64) -> f64 {
+    let close_cm = 25.0f64
+    let medium_cm = 76.0f64
+    let precision = std.f64.clamp((p.gap - close_cm) / (medium_cm - close_cm), 0.0, 1.0)
+    let cost = 0.0
+    // A firm follow shot takes more judgement at distance, especially on a full hit.
+    if stroke.height >= 0.0 {
+        let pace = std.f64.max(0.0, stroke.speed / LAUNCH_SPEED - 1.0)
+        let full = std.f64.max(0.0, 1.0 - p.cut.abs() / MODERATE_CUT)
+        cost += COMFORTABLE_CM * precision * full * pace
+        if stroke.height > NATURAL_ROLL { cost += COMFORTABLE_CM * precision * full }
+    }
+    if stroke.height < 0.0 { cost += std.f64.max(0.0, p.gap - LENGTH / 2.0) }
+    // Use a ball radius each for the rail and added side. This favours
+    // the simpler stroke when the difference in the leaves is small.
+    if cushions > 0 {
+        cost += RADIUS
+        if stroke.side != 0.0 { cost += RADIUS }
+    }
+    cost
+}
+
+priv fn PlannedShot.play(s: PlannedShot) -> Shot {
+    shoot(s.start, s.aim, s.speed, s.side, s.height, .Some(s.object))
+}
+
+priv fn evaluate(p: Pot, stroke: PlannedShot, shot: Shot, remaining: [Point]) -> Option<Candidate> {
+    let .Some(object) = shot.object else { return .None }
+    if !object.pocketed || object.count() != 1 || shot.cue.pocketed || shot.cue.cushions > 1 { return .None }
+    for ball in remaining {
+        if !clear_path(shot.cue, ball) || !clear_path(object, ball) { return .None }
+    }
+    let leave = shot.cue.at(shot.duration)
+    let difficulty = p.difficulty
+    if remaining.len() > 0 { difficulty += stroke_cost(p, stroke, shot.cue.cushions) }
+    .Some(Candidate { stroke, pocket: p.pocket, leave, difficulty })
+}
+
+priv fn try_pocket(mut choices: Vec<Candidate>, p: Pot, remaining: [Point]) {
+    // Include the 2.20 m/s stun in docs/PHYSICS.md alongside the cloth-adjusted speeds.
+    for speed in [100.0f64, 130.0, 165.0, 195.0, 220.0, 230.0, 260.0] {
+        let stroke = PlannedShot { start: p.start, object: p.object, aim: p.aim, speed, height: 0.0 }
+        for height in [0.0f64, -1.0, -2.0, NATURAL_ROLL, 2.0] {
+            stroke.height = height
+            for side in [0.0f64, -TOUCH_OF_SIDE, TOUCH_OF_SIDE] {
+                stroke.side = side
+                let shot = stroke.play()
+                if evaluate(p, stroke, shot, remaining) is .Some(choice) {
+                    choices.push(choice)
+                    // There is no position to play after the 9.
+                    if remaining.len() == 0 { return }
+                }
+                // Side can change a rebound even when the plain shot scratches.
+                if shot.cue.cushions == 0 { break }
+            }
+        }
+        if p.cut.abs() <= MODERATE_CUT && stun_height(p.run, speed) is .Some(height) {
+            stroke.height = height
+            stroke.side = if p.cut > 0.0 { -TOUCH_OF_SIDE } else if p.cut < 0.0 { TOUCH_OF_SIDE } else { 0.0 }
+            if evaluate(p, stroke, stroke.play(), remaining) is .Some(stun) {
+                choices.push(stun)
+                if remaining.len() == 0 { return }
+            }
         }
     }
 }
 
-priv fn candidates(start: Point, object: Point, remaining: [Point]) -> Vec<Candidate> {
+// Aim through the mouths that clear the jaws in pockets_tests.blood.
+priv const CORNER: f64 = 2.25
+priv const POCKETS: [Point; 6] = [
+    Point { x: CORNER, y: CORNER }, Point { x: LENGTH / 2.0, y: 0.0 }, Point { x: LENGTH - CORNER, y: CORNER },
+    Point { x: CORNER, y: WIDTH - CORNER }, Point { x: LENGTH / 2.0, y: WIDTH }, Point { x: LENGTH - CORNER, y: WIDTH - CORNER },
+]
+
+priv fn candidates(start: Point, object: Point, remaining: [Point], budget: Option<f64> = .None) -> Vec<Candidate> {
     let choices: Vec<Candidate> = []
-    if !can_place(start, object) { return move choices }
-    // Aim through the mouths that clear the jaws in pockets_tests.blood.
-    let corner = 2.25f64
-    for (x, y) in [
-        (corner, corner), (LENGTH / 2.0, 0.0), (LENGTH - corner, corner),
-        (corner, WIDTH - corner), (LENGTH / 2.0, WIDTH), (LENGTH - corner, WIDTH - corner),
-    ] {
-        try_pocket(mut choices, start, object, Point { x, y }, remaining)
+    for pocket in POCKETS {
+        if aim_pot(start, object, pocket, remaining) is .Some(pot) {
+            if budget is .Some(limit) && pot.difficulty >= limit { continue }
+            try_pocket(mut choices, pot, remaining)
+        }
     }
     move choices
 }
 
-/// Choose the easiest complete sequence of direct pots in the sampled strokes.
-/// A layout with no clear three-shot route has no recommendation.
+priv fn replay(c: Candidate, start: Point, factor: f64, remaining: [Point]) -> Option<Candidate> {
+    let stroke = c.stroke
+    let .Some(pot) = aim_pot(start, stroke.object, c.pocket, remaining) else { return .None }
+    stroke.start = start
+    stroke.aim = pot.aim
+    stroke.speed *= factor
+    let played = evaluate(pot, stroke, stroke.play(), remaining)
+    if played is .Some(_) || remaining.len() > 0 { return played }
+    // A longer leave can need a different stroke to reach the same pocket.
+    // On the 9 we can change it without affecting any later position.
+    let choices: Vec<Candidate> = []
+    try_pocket(mut choices, pot, [])
+    choices.get_cloned(0)
+}
+
+// Measure the miss across the next shot line. Travel along it can leave
+// the same cut. Count the extra difficulty if the new pot is worse.
+priv fn leave_cost(intended: Candidate, actual: Candidate) -> f64 {
+    let delta = actual.stroke.start.minus(intended.stroke.start)
+    let across = delta.cross(direction(intended.stroke.aim)).abs()
+    across + std.f64.max(0.0, actual.difficulty - intended.difficulty)
+}
+
+// Vary one speed at a time. Re-aim the same stroke on the 8,
+// keeping the same pockets. A failed continuation costs half a table.
+priv fn speed_risk(seven: Candidate, eight: Candidate, nine: Candidate) -> f64 {
+    let worst = 0.0
+    let failed = LENGTH / 2.0
+    for factor in [1.0 - SPEED_ERROR, 1.0 + SPEED_ERROR] {
+        let .Some(first) = replay(seven, seven.stroke.start, factor, [eight.stroke.object, nine.stroke.object]) else { return failed }
+        let .Some(second) = replay(eight, first.leave, 1.0, [nine.stroke.object]) else { return failed }
+        let .Some(last) = replay(nine, second.leave, 1.0, []) else { return failed }
+        worst = std.f64.max(worst, leave_cost(eight, second) + leave_cost(nine, last))
+
+        let .Some(varied) = replay(eight, eight.stroke.start, factor, [nine.stroke.object]) else { return failed }
+        let .Some(finish) = replay(nine, varied.leave, 1.0, []) else { return failed }
+        worst = std.f64.max(worst, leave_cost(nine, finish))
+    }
+    std.f64.min(worst, failed)
+}
+
+/// Choose a complete sequence of direct pots in the sampled strokes.
 pub fn recommend(layout: Layout) -> Option<Pattern> {
     if !can_place(layout.cue, layout.eight) || !can_place(layout.cue, layout.nine)
         || !can_place(layout.seven, layout.eight) || !can_place(layout.seven, layout.nine)
         || !can_place(layout.eight, layout.nine) { return .None }
-    let best: Option<(f64, Pattern)> = .None
+    // A straight shot at comfortable distance to the nearest pocket puts a
+    // lower bound on the cost of the 9. Skip routes that cannot beat the best.
+    let shortest = layout.nine.minus(POCKETS[0]).length()
+    for pocket in POCKETS { shortest = std.f64.min(shortest, layout.nine.minus(pocket).length()) }
+    let easiest_nine = shortest + COMFORTABLE_CM
+    let best: Option<RankedPattern> = .None
     for seven in candidates(layout.cue, layout.seven, [layout.eight, layout.nine]) {
-        for eight in candidates(seven.leave, layout.eight, [layout.nine]) {
-            for nine in candidates(eight.leave, layout.nine, []) {
-                let total = seven.difficulty + eight.difficulty + nine.difficulty
-                if best is .Some(previous) && previous.0 <= total { continue }
+        let eight_budget = best.map { move b => b.difficulty - seven.difficulty - easiest_nine }
+        for eight in candidates(seven.leave, layout.eight, [layout.nine], eight_budget) {
+            let subtotal = seven.difficulty + eight.difficulty
+            let nine_budget = best.map { move b => b.difficulty - subtotal }
+            for nine in candidates(eight.leave, layout.nine, [], nine_budget) {
+                let difficulty = subtotal + nine.difficulty
+                if best is .Some(previous) && previous.difficulty <= difficulty { continue }
+                difficulty += speed_risk(seven, eight, nine)
+                if best is .Some(previous) && previous.difficulty <= difficulty { continue }
                 let pattern = Pattern { seven: seven.stroke, eight: eight.stroke, nine: nine.stroke }
-                best = .Some((total, pattern))
+                best = .Some(RankedPattern { difficulty, pattern })
             }
         }
     }
-    best.map { move choice => choice.1 }
+    best.map { move choice => choice.pattern }
 }

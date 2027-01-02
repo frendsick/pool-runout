@@ -29,3 +29,7 @@ Repeat the 76 cm shot with a cut that lets the cue ball roll naturally into the 
 Find two ways to get from the 7 to the same point on the 8. One route enters along the length of the position window. The other crosses its narrow dimension. Play each a little softer and a little harder.
 
 If one route keeps the cue ball on the useful side of the pocket line across those variations, prefer it when the strokes are otherwise comparable. Check the actual shot on the 8 from each finish.
+
+In the [first pattern](../README.md#play-the-first-pattern), compare the direct route with forward roll off the bottom rail. Vary the speed on the 7 by 5% in each direction and re-aim the same stroke on the 8 from each leave. Check how much room that leaves for the 9. Then play the 7 at the intended speed and vary the speed on the 8. Keep the same pockets throughout. The 9 can need a different stroke to reach its pocket.
+
+Move the 8 from (127, 43) to (127, 53) cm. Compare the natural rebound with a touch of running side. Look for a wider rebound that brings the cue ball closer to the pocket line while keeping enough angle to move right for the 9.

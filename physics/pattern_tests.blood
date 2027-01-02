@@ -16,7 +16,7 @@ test "mirroring only the 9 switches the side of the leave on the 8" {
         let cue = layout.cue
         for (stroke, ball) in [(pattern.seven, layout.seven), (pattern.eight, layout.eight), (pattern.nine, layout.nine)] {
             assert stroke.start == cue && stroke.object == ball
-            let shot = shoot(cue, stroke.aim, stroke.speed, 0.0, stroke.height, .Some(ball))
+            let shot = shoot(cue, stroke.aim, stroke.speed, stroke.side, stroke.height, .Some(ball))
             let object = shot.object.get()?
             assert object.pocketed && !shot.cue.pocketed
             cue = shot.cue.at(shot.duration)
@@ -38,4 +38,154 @@ test "reject an invalid layout or a blocked pot instead of returning a partial p
         let layout = layout_with(Point { x, y })
         assert recommend(layout) is .None
     }
+}
+
+test "a stop on the 8 is enough when the 9 is already in reach" {
+    let layout = layout_with(Point { x: 174.0, y: 31.0 })
+    let pattern = recommend(layout).get()?
+    assert pattern.eight.aim.abs() < 10.0
+    let at_contact = Point { x: 127.0, y: 48.715 }
+    assert pattern.nine.start.minus(at_contact).length() < 5.715
+}
+
+priv fn straight_pot(gap: f64, distance: f64) -> f64 fails { std.NotFound } {
+    let pocket = Point { x: 2.25, y: 2.25 }
+    // The 7–24–25 triangle keeps both pots and the longest approach on the table.
+    let line = Point { x: 0.96, y: 0.28 }
+    let object = advance(pocket, line, distance)
+    let start = advance(object, line, gap)
+    aim_pot(start, object, pocket, []).get()?.difficulty
+}
+
+test "a longer pot makes it more important to get close without crowding the ball" {
+    let short = straight_pot(100.0, 50.0)? - straight_pot(50.0, 50.0)?
+    let long = straight_pot(100.0, 150.0)? - straight_pot(50.0, 150.0)?
+    assert long > short && short > 0.0
+    assert straight_pot(15.0, 50.0)? > straight_pot(50.0, 50.0)?
+}
+
+test "the same moderate cut can take stun with outside or natural roll at different distances" {
+    let layout = Layout {
+        cue: Point { x: 78.0, y: 97.5 }, seven: Point { x: 53.0, y: 100.0 },
+        eight: Point { x: 14.0, y: 20.0 }, nine: Point { x: 61.0, y: 49.0 },
+    }
+    // Move back on the same aim line from about 25 cm to 76 cm.
+    let close = recommend(layout).get()?.seven
+    layout.cue.x = 129.0
+    let medium = recommend(layout).get()?
+    let s = medium.seven
+    assert s.height < close.height && s.side > 0.0 && s.side <= 0.5
+    // At stun the cue ball follows the tangent, perpendicular to the pot.
+    let shot = shoot(s.start, s.aim, s.speed, s.side, s.height, .Some(s.object))
+    let pot = shot.object.get()?.at(shot.duration).minus(s.object)
+    let departure = medium.eight.start.minus(shot.cue.end(0))
+    assert departure.dot(pot).abs() / pot.length() < 1.0
+
+    // At half a table either stroke can work. Allow both and check the leave.
+    layout.cue.x = 180.0
+    let half = recommend(layout).get()?
+    let gap = half.eight.start.minus(layout.eight).length()
+    assert gap > 35.0 && gap < 65.0
+
+    layout.cue.x = 218.0
+    let far = recommend(layout).get()?.seven
+    assert far.height >= 0.0 && far.height <= 1.6
+}
+
+test "a natural half-ball route at 76 cm needs neither forced stun nor extra top" {
+    let layout = Layout {
+        cue: Point { x: 129.0, y: 93.18 }, seven: Point { x: 53.0, y: 96.0 },
+        eight: Point { x: 30.0, y: 56.0 }, nine: Point { x: 72.0, y: 23.0 },
+    }
+    let seven = recommend(layout).get()?.seven
+    let shot = shoot(seven.start, seven.aim, seven.speed, seven.side, seven.height, .Some(seven.object))
+    // Either start with natural roll or reach it on the way to contact.
+    assert seven.height <= 1.6
+    assert seven.height == 1.6 || shot.cue.legs[0].roll is .Some(_)
+}
+
+// Aim at the original point of contact from the new leave.
+priv fn play_from(stroke: PlannedShot, start: Point, factor: f64) -> Shot {
+    let original = shoot(stroke.start, stroke.aim, stroke.speed, stroke.side, stroke.height, .Some(stroke.object))
+    let approach = original.cue.end(0).minus(start)
+    let aim = std.f64.atan2(approach.x, -approach.y) * 180.0 / std.f64.PI
+    shoot(start, aim, stroke.speed * factor, stroke.side, stroke.height, .Some(stroke.object))
+}
+
+test "the 7 rolls off the bottom cushion and keeps a useful angle through speed errors" {
+    let layout = layout_with(Point { x: 200.0, y: 25.0 })
+    let pattern = recommend(layout).get()?
+    let seven = pattern.seven
+    assert seven.height > 0.0 && seven.height <= 1.6 && seven.side == 0.0
+    for (first, second) in [(0.95f64, 1.0f64), (1.0, 1.0), (1.05, 1.0), (1.0, 0.95), (1.0, 1.05)] {
+        let shot = shoot(seven.start, seven.aim, seven.speed * first, seven.side, seven.height, .Some(seven.object))
+        assert shot.object.get()?.pocketed && !shot.cue.pocketed
+        let bottom = false
+        for i in 0u64..shot.cue.count() {
+            if shot.cue.end(i).y > 124.14 { bottom = true }
+        }
+        assert bottom
+        let start = shot.cue.at(shot.duration)
+        let cut = std.f64.atan2(127.0 - start.x, start.y - 48.715) * 180.0 / std.f64.PI
+        assert cut >= 15.0 && cut <= 30.0
+        let next = play_from(pattern.eight, start, second)
+        assert next.object.get()?.pocketed && !next.cue.pocketed
+        // No need to force the cue ball to the right rail and back.
+        assert next.cue.cushions == 0
+        let leave = next.cue.at(next.duration)
+        let gap = leave.minus(layout.nine).length()
+        assert leave.x > 127.0 && gap > 35.0 && gap < 65.0
+        let last = play_from(pattern.nine, leave, 1.0)
+        assert last.object.get()?.pocketed && !last.cue.pocketed
+    }
+}
+
+test "a touch of running side widens the rebound when the 8 is nearer the bottom rail" {
+    let layout = layout_with(Point { x: 200.0, y: 25.0 })
+    layout.eight.y = 53.0
+    let pattern = recommend(layout).get()?
+    let s = pattern.seven
+    assert s.side < 0.0 && s.side >= -0.5
+    let plain = shoot(s.start, s.aim, s.speed, 0.0, s.height, .Some(s.object))
+    let finish = plain.cue.at(plain.duration)
+    assert pattern.eight.start.x > finish.x
+    assert pattern.eight.aim >= 15.0 && pattern.eight.aim <= 30.0
+}
+
+test "a small speed error on the 8 can leave a playable 9 that needs a different stroke" {
+    let nine = Point { x: 198.0, y: 37.0 }
+    let start = Point { x: 159.0, y: 66.0 }
+    let longer = Point { x: 166.9, y: 77.3 }
+    let pocket = Point { x: 251.75, y: 2.25 }
+    let pot = aim_pot(start, nine, pocket, []).get()?
+    let choices: Vec<Candidate> = []
+    try_pocket(mut choices, pot, [])
+    let shot = choices.get(0)?
+    assert !play_from(shot.stroke, longer, 1.0).object.get()?.pocketed
+    let adjusted = replay(shot, longer, 1.0, []).get()?
+    let last = play_from(adjusted.stroke, longer, 1.0)
+    assert adjusted.pocket == pocket
+    assert last.object.get()?.pocketed && !last.cue.pocketed
+}
+
+test "a slightly softer 8 still reaches the pocket and leaves room on the 9" {
+    let layout = layout_with(Point { x: 185.0, y: 18.0 })
+    layout.eight.y = 53.0
+    let pattern = recommend(layout).get()?
+    let shot = play_from(pattern.eight, pattern.eight.start, 0.95)
+    assert shot.object.get()?.pocketed && !shot.cue.pocketed
+    let leave = shot.cue.at(shot.duration)
+    assert leave.minus(layout.nine).length() > 35.0
+    let last = play_from(pattern.nine, leave, 1.0)
+    assert last.object.get()?.pocketed && !last.cue.pocketed
+}
+
+test "an extra cushion after potting the 9 has no position cost" {
+    let start = Point { x: 100.0, y: 45.0 }
+    let nine = Point { x: 127.0, y: 10.0 }
+    let pot = aim_pot(start, nine, Point { x: 127.0, y: 0.0 }, []).get()?
+    let stroke = PlannedShot { start, object: nine, aim: pot.aim, speed: 100.0, height: 0.0, side: 0.0 }
+    let shot = shoot(start, stroke.aim, stroke.speed, stroke.side, stroke.height, .Some(nine))
+    assert shot.cue.cushions == 1
+    assert evaluate(pot, stroke, shot, []).get()?.difficulty == pot.difficulty
 }

@@ -20,3 +20,5 @@ When stun with outside and follow both get me into position, my choice depends o
 I can usually picture the natural path of a rolling cue ball on a quarter-ball to three-quarter-ball hit. The 30° rule is a useful guide there. On a fuller hit, I find the exact departure angle harder to judge, especially with extra topspin. When the shot is nearly straight, the cue ball curves much more with topspin than it does on a thin hit.
 
 For example, at 76 cm I might take a rolling half-ball hit if the natural path takes me straight into position. What I find difficult is having to get both the speed and the angle just right with a fast follow shot.
+
+In the [first pattern](../README.md#play-the-first-pattern), I would roll the cue ball off the bottom rail towards the middle of the table. That brings it into the [position window](POOL.md#where-to-finish) along the shot line for the 8. If I finish too far to the left of the 8, I can get too close to the 9. I may have to hit the 8 harder to get back to the middle off the right rail. If the natural angle leaves me too far left, I can widen the rebound with a touch of running side.

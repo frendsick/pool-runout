@@ -64,8 +64,8 @@ priv fn advance(start: Point, dir: Point, distance: f64) -> Point {
     Point { x: start.x + dir.x * distance, y: start.y + dir.y * distance }
 }
 
-priv fn on_table(p: Point, inset: f64 = RADIUS) -> bool {
-    p.x >= inset && p.x <= LENGTH - inset && p.y >= inset && p.y <= WIDTH - inset
+priv fn on_table(p: Point) -> bool {
+    p.x >= RADIUS && p.x <= LENGTH - RADIUS && p.y >= RADIUS && p.y <= WIDTH - RADIUS
 }
 
 pub fn can_place(cue: Point, object: Point) -> bool {
@@ -112,6 +112,7 @@ pub struct Path {
     pub duration: f64 = 0.0
     pub pocketed: bool = false
     priv legs: Vec<Leg> = []
+    priv cushions: u64 = 0
 }
 
 pub struct Shot {
@@ -319,6 +320,7 @@ priv fn Ball.finish(mut b: Ball, drill: bool = false) {
         .Rail(hit) => {
             if hit.pocket { b.path.pocketed = true }
             else if !drill || b.path.count() < 2 {
+                b.path.cushions += 1
                 rebound(mut b, time, m, phase.rolling ?? m.velocity, hit.normal)
             }
         },

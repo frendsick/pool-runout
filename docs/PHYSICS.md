@@ -65,7 +65,7 @@ Runout uses relatively slow cloth. The cue ball and object balls decelerate at 0
 
 For an initial rolling speed `v` and deceleration `a`, time to rest is `v / a` and distance is `v² / (2a)`. At 0.628 m/s a ball rolls 125.6 cm in 4 seconds. Both distance and time drop by about 15% from the previous 0.133 m/s² estimate. Sliding friction stays the same.
 
-The [solver](../physics/pattern.blood) still tries six speeds. To keep similar rolling distances, we multiplied the previous speeds by `√(0.157 / 0.133)` and rounded to the nearest 0.05 m/s. At the old speeds the cue ball finished on the same side of the 8 in both [7–8–9 layouts](../README.md#play-the-first-pattern).
+The [solver](../physics/pattern.blood) uses six launch speeds adjusted for the slower cloth. To keep similar rolling distances, we multiplied the previous speeds by `√(0.157 / 0.133)` and rounded to the nearest 0.05 m/s. The solver also tries 2.20 m/s, the estimated speed of the stun shot below. In the [mirrored pattern](../README.md#play-the-first-pattern), this gives the cue ball enough speed to cross the pocket line of the 8 and leave about 17° of cut.
 
 ## Speeds in a professional match
 
