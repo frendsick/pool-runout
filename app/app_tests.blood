@@ -196,7 +196,7 @@ test "load another contact shot during playback and reload it after editing" {
     let straight = player.state().contact
     assert player.click("slow")
     for (name, number, speed) in [
-        ("Power follow", "4", 270.0f64), ("Reverse spin", "1", 240.0), ("Three rails", "7", 310.0),
+        ("Power follow", "4", 340.0f64), ("Reverse spin", "1", 240.0), ("Three rails", "7", 290.0),
     ] {
         assert player.click("play")
         player.send(.Frame(0.2))

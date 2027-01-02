@@ -69,8 +69,9 @@ priv fn next_contact(start: Point, direction: Point) -> Option<Contact> {
     let corner_pocket_radius = 6.3f64
     let side_nose = 119.5f64
     let side_nose_radius = 0.65f64
-    let side_tip = Point { x: 120.1, y: -0.9 }
-    let side_back = Point { x: 118.6, y: -4.5 }
+    // A 16:63 slope gives a 104.25° cut, tangent to the nose at offset (0.63, 0.16).
+    let side_tip = Point { x: 120.13, y: -0.49 }
+    let side_back = Point { x: 121.1484, y: -4.5 }
     let side_offset = -6.5f64
     let side_pocket_radius = 6.0f64
 

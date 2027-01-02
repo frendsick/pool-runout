@@ -20,8 +20,9 @@ test "free shots play past the diamond check along the same route" {
     let shot = shoot(drill.start, 0.0, LAUNCH_SPEED, 1.5, 0.0).cue
     assert shot.count() > 2
     assert shot.end(0) == drill.end(0)
-    assert shot.end(1) == drill.end(1)
-    assert shot.at(drill.duration + 0.1).y < drill.end(1).y
+    let opposite = drill.at(drill.duration)
+    assert shot.at(drill.duration) == opposite
+    assert shot.at(drill.duration + 0.1).y < opposite.y
 }
 
 test "a ball against a cushion can rebound immediately" {
@@ -34,31 +35,49 @@ test "a ball against a cushion can rebound immediately" {
 
 priv fn side_offsets(aim: f64) -> (f64, f64) {
     // Approach the same spot from one diamond away to keep impact speed fixed.
-    let contact = Point { x: 50.0, y: RADIUS }
+    let contact = Point { x: 40.0, y: RADIUS }
     let start = advance(contact, direction(aim), -DIAMOND)
-    let running = shoot(start, aim, LAUNCH_SPEED, 1.0, 0.0).cue
-    let plain = shoot(start, aim, LAUNCH_SPEED, 0.0, 0.0).cue
-    let check = shoot(start, aim, LAUNCH_SPEED, -1.0, 0.0).cue
+    let running = trace(start, aim, 180.0, 1.0, 1.6, true, .None).cue
+    let plain = trace(start, aim, 180.0, 0.0, 1.6, true, .None).cue
+    let check = trace(start, aim, 180.0, -1.0, 1.6, true, .None).cue
     assert running.end(0) == plain.end(0) && plain.end(0) == check.end(0)
 
-    // Compare the paths where they first reach the opposite long rail.
-    for point in [running.end(1), plain.end(1), check.end(1)] {
+    // The rebound can include a curved slide before the opposite rail.
+    let right = running.at(running.duration)
+    let centre = plain.at(plain.duration)
+    let left = check.at(check.duration)
+    for point in [right, centre, left] {
         assert (point.y - (WIDTH - RADIUS)).abs() < POSITION_TOLERANCE_CM
     }
-    (running.end(1).x - plain.end(1).x, plain.end(1).x - check.end(1).x)
+    (right.x - centre.x, centre.x - left.x)
 }
 
 test "running and check side deflect the rebound less at glancing angles" {
     let (right, left) = side_offsets(0.0)
-    let (running, check) = side_offsets(25.0)
+    // Keep all three comparison shots clear of the side pocket jaws.
+    let (running, check) = side_offsets(35.0)
     let (grazing_run, grazing_check) = side_offsets(50.0)
     assert right > running && running > grazing_run && grazing_run > 0.0
     assert left > check && check > grazing_check && grazing_check > 0.0
 }
 
 test "a rolling ball with no contact travels until it stops" {
-    // At 13.3 cm/s², an initial 26.6 cm/s gives two seconds of roll.
-    let shot = shoot(Point { x: 50.0, y: 50.0 }, 0.0, 26.6, 0.0, 1.6)
-    assert (shot.duration - 2.0).abs() < 0.00001
-    assert (shot.cue.at(shot.duration).y - 23.4).abs() < POSITION_TOLERANCE_CM
+    let start = Point { x: 25.0, y: 64.0 }
+    // A hit 0.4 radii above centre starts in natural roll.
+    for (speed, seconds, distance) in [(31.4f64, 2.0f64, 31.4f64), (62.8, 4.0, 125.6)] {
+        let shot = shoot(start, 90.0, speed, 0.0, 1.6)
+        assert (shot.duration - seconds).abs() < 0.00001
+        assert (shot.cue.at(shot.duration).x - start.x - distance).abs() < POSITION_TOLERANCE_CM
+    }
+}
+
+test "the object ball slows at the same rate after its initial slide" {
+    let object = Point { x: 50.0, y: 80.0 }
+    let cue = Point { x: 50.0, y: 85.715 }
+    // A full hit from touching transfers 0.49 m/s. The object ball slides
+    // 3 cm in 1/14 s before it rolls freely at 0.35 m/s.
+    let path = shoot(cue, 0.0, 49.0, 0.0, 0.0, .Some(object)).object.get()?
+    let roll = 1.0 / 14.0
+    assert (path.duration - roll - 2.229).abs() < 0.001
+    assert (path.at(roll).y - path.at(path.duration).y - 39.01).abs() < 0.01
 }

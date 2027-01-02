@@ -64,7 +64,8 @@ priv fn try_pocket(mut choices: Vec<Candidate>, start: Point, object: Point, poc
     let comfortable_cm = 50.0f64
     let offset = (start.minus(object).length() - comfortable_cm).abs()
     let difficulty = (distance + comfortable_cm + offset) / cosine
-    for speed in [90.0f64, 120.0, 150.0, 180.0, 210.0, 240.0] {
+    // Keep roughly the same rolling distances on slower cloth (docs/PHYSICS.md).
+    for speed in [100.0f64, 130.0, 165.0, 195.0, 230.0, 260.0] {
         for height in [0.0f64, -1.0, -2.0] {
             let shot = shoot(start, aim, speed, 0.0, height, .Some(object))
             if !direct_pot(shot, remaining) { continue }

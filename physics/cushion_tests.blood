@@ -1,0 +1,165 @@
+namespace physics
+
+// Energy in units of ball mass divided by 10. During a slide, 2/7 of
+// the gap between rotation and centre speed goes into the eventual roll.
+priv fn rebound_energy(phase: Phase, spin: f64) -> f64 {
+    let v = phase.motion.velocity
+    let rotation = advance(v, (phase.rolling ?? v).minus(v), 7.0 / 2.0)
+    5.0 * v.dot(v) + 2.0 * (rotation.dot(rotation) + spin * spin)
+}
+
+// Impact on the top rail. Positive spin is right, in cm/s at the equator.
+priv fn off_top(along: f64, normal: f64, spin: f64) -> (Point, f64) fails { std.NotFound } {
+    let start = Point { x: 60.0, y: RADIUS }
+    let ball = Ball { path: Path { start }, spin }
+    let incoming = Motion { start, velocity: Point { x: along, y: -normal } }
+    rebound(mut ball, 0.0, incoming, incoming.velocity, Point { x: 0.0, y: 1.0 })
+    let phase = ball.phase.get()?
+    let before = 7.0 * (along * along + normal * normal) + 2.0 * spin * spin
+    assert rebound_energy(phase, ball.spin) <= before
+    (phase.motion.velocity, ball.spin)
+}
+
+test "rail friction checks a plain ball and imparts running side" {
+    let (out, spin) = off_top(60.0, 80.0, 0.0)?
+    assert out.x > 0.0 && out.x / out.y < 0.75
+    assert spin > 0.0
+}
+
+test "running side cancels slip then drives the ball along the rail" {
+    // At 64% nose height, rolling at 60 cm/s along the rail and spinning
+    // at 80 cm/s produce equal and opposite surface speeds at contact.
+    let (matched, spin) = off_top(60.0, 80.0, 80.0)?
+    assert matched.x == 60.0 && spin == 80.0
+    assert matched.y > 0.0 && matched.y < 80.0
+    let (faster, remaining) = off_top(60.0, 80.0, 120.0)?
+    assert faster.x > 60.0 && remaining < 120.0
+    assert faster.x / faster.y > matched.x / matched.y
+}
+
+test "grazing check loses less speed and less spin than steep check" {
+    let (steep, steep_spin) = off_top(28.0, 96.0, -60.0)?
+    let (grazing, grazing_spin) = off_top(96.0, 28.0, -60.0)?
+    let (plain, _) = off_top(96.0, 28.0, 0.0)?
+    assert grazing_spin < steep_spin && grazing_spin > -60.0
+    assert grazing.length() > steep.length() && grazing.length() < plain.length()
+    assert (grazing.y / grazing.x - 28.0 / 96.0).abs() < 0.02
+}
+
+test "a rolling object ball checks off the cushion without applied side" {
+    let start = Point { x: 30.0, y: 60.0 }
+    let ball = advance(start, direction(30.0), 20.0)
+    let shot = shoot(start, 30.0, 160.0, 0.0, 1.6, .Some(ball))
+    let object = shot.object.get()?
+    let rail = object.end(0)
+    assert (rail.y - RADIUS).abs() < POSITION_TOLERANCE_CM
+    let before = rail.minus(ball)
+    // Check the departure angle before follow bends the slide.
+    let hit = object.legs[0].begin + object.legs[0].duration
+    let after = object.at(hit + 0.001).minus(rail)
+    let mirror_x = after.y * before.x / -before.y
+    assert after.x > 0.0 && after.x < mirror_x - POSITION_TOLERANCE_CM
+}
+
+test "follow and draw affect an angled hit while the ball is sliding" {
+    let start = Point { x: 60.0, y: RADIUS }
+    let draw = shoot(start, 30.0, 160.0, 0.0, -2.0).cue
+    let follow = shoot(start, 30.0, 160.0, 0.0, 2.0).cue
+    // Compare the rebound before cloth friction has time to change the angle.
+    let first_ms = 0.001f64
+    assert draw.at(first_ms).x > follow.at(first_ms).x
+}
+
+test "a grazing roll cannot gain more energy than sidespin releases" {
+    let (out, spin) = off_top(100.0, 1.0, 140.0)?
+    assert out.x > 100.0 && spin < 140.0
+}
+
+test "a grazing hit during a slide preserves the remaining slide along the rail" {
+    let start = Point { x: 50.0, y: RADIUS }
+    let parallel = shoot(start, 90.0, 50.0, 0.0, 0.0).cue
+    let graze = shoot(start, 89.9, 50.0, 0.0, 0.0).cue
+    assert (graze.at(graze.duration).x - parallel.at(parallel.duration).x).abs() < 0.01
+}
+
+test "the cushion cannot supply the energy to turn a sliding ball into a rolling one" {
+    let start = Point { x: 60.0, y: RADIUS }
+    let incoming = Motion { start, velocity: Point { x: 76.0, y: -65.0 } }
+    // A centre-height hit with one tip of side. The ball has no forward roll yet.
+    let ball = Ball { path: Path { start }, spin: 62.5 }
+    rebound(mut ball, 0.0, incoming, incoming.velocity.scale(5.0 / 7.0), Point { x: 0.0, y: 1.0 })
+    let phase = ball.phase.get()?
+    let before = 5.0 * (76.0 * 76.0 + 65.0 * 65.0) + 2.0 * 62.5 * 62.5
+    assert rebound_energy(phase, ball.spin) <= before
+}
+
+// A rolling ball loses speed both at impact and during the slide that follows.
+priv fn check_square_rebound(path: Path) {
+    let hit = path.legs[0].begin + path.legs[0].duration
+    let incoming = speed_after(path, hit - 0.001)
+    let off_rail = speed_after(path, hit)
+    // At these speeds the slide lasts about a tenth of a second.
+    let settled = speed_after(path, hit + 0.13)
+    assert off_rail > 0.65 * incoming
+    assert settled > 0.50 * incoming && settled < 0.55 * incoming
+}
+
+test "rolling cue and object balls shed about half their speed on a square rebound" {
+    let start = Point { x: 70.0, y: 70.0 }
+    check_square_rebound(shoot(start, 0.0, 100.0, 0.0, 1.6).cue)
+    let shot = shoot(Point { x: 70.0, y: 75.715 }, 0.0, 140.0, 0.0, 0.0, .Some(start))
+    check_square_rebound(shot.object.get()?)
+}
+
+test "a 4.50 m/s centre ball crosses to the right rail twice and the left once" {
+    let cue = shoot(Point { x: 50.2, y: 63.7 }, 89.0, 450.0, 0.0, 0.0).cue
+    let left = 0u64
+    let right = 0u64
+    for leg in cue.legs {
+        if leg.end.x < 2.86 { left += 1 }
+        if leg.end.x > 251.14 { right += 1 }
+    }
+    assert right == 2 && left == 1
+    // The estimated upper travel distance is 8.3 m from this start.
+    assert !cue.pocketed && cue.at(cue.duration).x > 120.0
+}
+
+test "a nearly full cut with strong follow curves back to the same cushion" {
+    let start = Point { x: 126.3, y: 45.0 }
+    let one = Point { x: 127.0, y: 9.0 }
+    let shot = shoot(start, 0.0, 450.0, 0.0, 2.0, .Some(one))
+    assert shot.object.get()?.pocketed && !shot.cue.pocketed
+    let cue = shot.cue
+    let rail = cue.end(1)
+    assert rail.x < 115.0 && (rail.y - RADIUS).abs() < 0.001
+    let rebound = cue.legs[2]
+    let middle = cue.at(rebound.begin + rebound.duration / 2.0)
+    assert middle.y > rail.y + 4.0
+    assert cue.control(2) is .Some(_)
+    assert rebound.end.x < middle.x && middle.x < rail.x
+    assert rebound.end.y < middle.y
+    assert (cue.end(3).y - RADIUS).abs() < 0.001
+
+    // The same cut without follow leaves the rail only once.
+    let plain = shoot(start, 0.0, 450.0, 0.0, 0.0, .Some(one)).cue
+    let contacts = 0u64
+    for leg in plain.legs {
+        if (leg.end.y - RADIUS).abs() < 0.001 { contacts += 1 }
+    }
+    assert contacts == 1
+}
+
+test "a ball pressed against a rail can still slide along it" {
+    let shot = shoot(Point { x: 40.0, y: 9.9 }, 64.3, 450.0, 1.56, 2.0, .Some(Point { x: 59.8, y: 5.3 }))
+    assert shot.cue.count() < 20
+    let along = shot.cue.at(0.7)
+    assert along.x > 90.0 && (along.y - RADIUS).abs() < 0.01
+}
+
+test "draw into a touching ball on the rail cannot trap the cue ball at time zero" {
+    let start = Point { x: 40.0, y: RADIUS }
+    let object = advance(start, direction(135.0), 5.715)
+    let shot = shoot(start, 134.99, 450.0, 0.0, -2.0, .Some(object))
+    assert shot.cue.count() < 20 && shot.cue.duration > 0.0
+    assert shot.cue.at(0.1).x < start.x
+}

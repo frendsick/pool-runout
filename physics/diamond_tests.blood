@@ -55,7 +55,8 @@ test "play through contact and hold the first opposite rail touch even after a l
     let shot = diamond_check(.Right, 1.0).cue
     let contact_time = shot.legs[0].duration
     assert contact_time > 0.6 && contact_time < 0.8
-    assert shot.duration > 2.2 && shot.duration < 2.5
+    // The ball crosses the table at about 0.6 m/s or less after the slide.
+    assert shot.duration > 3.5 && shot.duration < 4.2
     let contact = shot.at(contact_time)
     assert (contact.y - RADIUS).abs() < POSITION_TOLERANCE_CM
     assert shot.at(contact_time - 0.01).y > contact.y

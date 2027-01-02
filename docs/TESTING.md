@@ -56,11 +56,11 @@ Keep the current [physics contracts](../physics/shot.blood) on `shoot` and `diam
 
 | Input | Physics limit | Reason to keep the check here |
 | --- | --- | --- |
-| Launch speed | Greater than 0 and at most 350 cm/s | Only `shoot` accepts a launch speed from the caller. A ball in motion can slow to zero. |
+| Launch speed | Greater than 0 and at most 450 cm/s (4.50 m/s) | Only `shoot` accepts a launch speed from the caller. A ball in motion can slow to zero. |
 | Diamond check spin | 0 to 2 tips | The drill takes the magnitude and the side separately. |
 | Side and height | −2 to 2 tips each | Both use the same signed offset. Consider a shared type if another operation needs it. |
 
-The [speed slider](../app/controls.blood) starts at 10 cm/s. A launch at 5 cm/s is valid in the simulation. Keep the slider limits in the controls. Reject malformed or out-of-range input before sending `Adjust` so the stroke, elapsed time, and playback state stay unchanged.
+The [speed slider](../app/controls.blood) starts at 0.10 m/s (10 cm/s). A launch at 5 cm/s is valid in the simulation. Keep the slider limits in the controls. Reject malformed or out-of-range input before sending `Adjust` so the stroke, elapsed time, and playback state stay unchanged.
 
 Blood 0.0.30 accepted all three `f64` bounds in a native test. Using `Type.check(value)` in the input handler returned `.None` for invalid values and let playback continue. Direct construction can trap.
 

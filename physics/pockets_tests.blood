@@ -5,18 +5,20 @@ priv fn aimed_at(start: Point, x: f64, y: f64) -> Path {
     shoot(start, aim, 100.0, 0.0, 0.0).cue
 }
 
-test "aiming through the side opening clears the near jaw from either side" {
+test "an angled shot rebounds off the near jaw or clears it at either side pocket" {
     for x in [77.0f64, 177.0] {
-        let start = Point { x, y: 58.0 }
-        // The first line points into the black pocket but catches the rounded tip.
-        let clip = aimed_at(start, 127.0, -6.5)
-        assert !clip.pocketed && clip.count() >= 2
-        let hit = clip.end(0)
-        assert hit.y < RADIUS && (hit.x - 127.0).abs() > 6.0
-        assert clip.end(1).y > hit.y
-        let clear = aimed_at(start, 127.0, 0.0)
-        assert clear.pocketed && clear.count() == 1
-        assert clear.end(0).y < 0.0
+        for (rail, inward) in [(0.0f64, 1.0f64), (127.0, -1.0)] {
+            let start = Point { x, y: rail + inward * 58.0 }
+            // The first line points into the black pocket but catches the rounded tip.
+            let clip = aimed_at(start, 127.0, rail - inward * 6.5)
+            assert !clip.pocketed && clip.count() >= 2
+            let hit = clip.end(0)
+            assert (hit.y - rail) * inward < RADIUS && (hit.x - 127.0).abs() > 6.0
+            assert (clip.end(1).y - hit.y) * inward > 0.0
+            let clear = aimed_at(start, 127.0, rail)
+            assert clear.pocketed && clear.count() == 1
+            assert (clear.end(0).y - rail) * inward < 0.0
+        }
     }
 }
 
@@ -33,17 +35,25 @@ test "a ball aimed at the corner centre clips the near jaw from either rail" {
     }
 }
 
-test "a ball inside the mouth can rebound off a straight facing before it falls" {
+test "a ball inside the corner mouth can rebound off a straight facing before it falls" {
     let corner = next_contact(Point { x: 4.8, y: 40.0 }, Point { x: 0.0, y: -1.0 }).get()?
     assert !corner.pocket && corner.distance > 39.0 && corner.distance < 40.0
     let normal_tolerance = 0.00001f64
     assert (corner.normal.x + 0.8).abs() < normal_tolerance
     assert (corner.normal.y - 0.6).abs() < normal_tolerance
+}
 
+test "each side facing pushes the ball back toward the cloth" {
     let d = 0.5f64.sqrt()
-    let side = next_contact(Point { x: 100.0, y: 29.2 }, Point { x: d, y: -d }).get()?
-    assert !side.pocket && side.distance > 44.0 && side.distance < 45.0
-    assert side.normal.x < -0.9 && side.normal.y < -0.35
+    for (x, dx) in [(100.0f64, d), (154.0, -d)] {
+        for (y, dy) in [(29.2f64, -d), (97.8, d)] {
+            let hit = next_contact(Point { x, y }, Point { x: dx, y: dy }).get()?
+            assert !hit.pocket
+            assert hit.normal.x * dx < 0.0 && hit.normal.y * dy < 0.0
+            assert hit.normal.x.abs() > 0.9
+            assert hit.distance > 43.0 && hit.distance < 44.0
+        }
+    }
 }
 
 test "a straight shot can drop into each of the six pockets" {
