@@ -16,15 +16,15 @@ The [solver](physics/pattern.blood) tries six speeds with centre ball, one tip o
 
 Select Right and play a shot with one tip of sidespin. Try two tips, then select 1½ on the scale and play again. The cue ball should reach the opposite rail between the first two points. Select Left to mirror the [drill](docs/PHYSICS.md#sidespin-at-a-cushion).
 
-Drag the slider or use the arrow keys to adjust sidespin in hundredths of a tip. Each change resets the cue ball. The aim stays square to the cushion and the launch speed stays at 165 cm/s. Playback ends at the opposite rail so you can compare the contact point with the diamonds.
+Drag the slider or use the arrow keys to adjust sidespin in hundredths of a tip. Each change resets the cue ball. The aim stays square to the cushion and the launch speed stays at 1.65 m/s. Playback ends at the opposite rail so you can compare the contact point with the diamonds.
 
 ## Set up a free shot
 
 Select Free shot. Drag the cue ball into position, then tap or click the cloth to aim. You can also use the arrow keys on each slider. X and Y follow the [table coordinates](docs/PHYSICS.md#setting-up-the-shots) even when the table turns on a phone. At 0° the cue points towards the top long rail. Positive angles turn clockwise.
 
-Set the launch speed in cm/s. Side and Height move the tip mark in fractions of a tip. Positive values move it right and up, respectively. The gauge and tip mark show the initial stroke throughout playback.
+Set the launch speed in steps of 0.01 m/s. Side and Height move the tip mark in fractions of a tip. Positive values move it right and up, respectively. The gauge and tip mark show the initial stroke throughout playback.
 
-The white line follows the centre of the ball. A green ring marks where it stops. An orange ring marks a scratch. Try a shot from X 77 cm and Y 58 cm at 100 cm/s with both spin sliders at zero. Aim at 38° and the ball clips the near jaw of the top side pocket. At 41° it clears the jaw and drops in.
+The white line follows the centre of the ball. A green ring marks where it stops. An orange ring marks a scratch. Try a shot from X 77 cm and Y 58 cm at 1.00 m/s with both spin sliders at zero. Aim at 38° and the ball clips the near jaw of the top side pocket. At 41° it clears the jaw and drops in.
 
 Select ¼× for slow motion. You can change playback speed while the ball moves. Pause and resume to inspect a rebound, or select Restore starting position to keep the stroke and change one setting. Replay repeats the shot from the start.
 
@@ -32,7 +32,7 @@ Select ¼× for slow motion. You can change playback speed while the ball moves.
 
 Select Contact, then Straight to set up the [straight shot](docs/PHYSICS.md#contact-and-roll). The cue ball starts at (127, 57) cm and the 1 at (127, 32) cm. The dashed line shows where the 1 will go.
 
-Play the shot at 165 cm/s with Height at −0.6 tips. The cue ball loses its backspin just as it hits the 1. It stops while the 1 rolls into the top side pocket. Try Height at +2 for follow and −2 for draw. Watch at ¼× to see the cue ball slow almost to a stop before it moves forward or back. With full follow on this line, the cue ball scratches.
+Play the shot at 1.65 m/s with Height at −0.6 tips. The cue ball loses its backspin just as it hits the 1. It stops while the 1 rolls into the top side pocket. Try Height at +2 for follow and −2 for draw. Watch at ¼× to see the cue ball slow almost to a stop before it moves forward or back. With full follow on this line, the cue ball scratches.
 
 Return Height to −0.6 tips. Move Cue Y to 47 cm for a shorter approach. The cue ball still has backspin at contact, so it draws back. At 100 cm it has time to develop forward roll.
 
@@ -53,7 +53,7 @@ With a thinner hit, the 1 leaves more slowly and the cue ball keeps more of its 
 
 Select Contact and choose a shot. Play it at normal speed first. Then select ¼× and Replay to watch the cue ball through contact and off the cushions.
 
-- [Power follow](docs/references/power-follow.mp4) pots the 4. The cue ball nearly stops, picks up speed, and crosses into the left half of the table after two cushions. Try raising Speed to 350 cm/s to reach the left cushion.
+- [Power follow](docs/references/power-follow.mp4) pots the 4. The cue ball nearly stops, picks up speed, and crosses into the left half of the table after two cushions. Try raising Speed to 3.50 m/s to reach the left cushion.
 - [Reverse spin](docs/references/reverse-spin.mp4) pots the 1. The cue ball checks off the bottom cushion and comes back a short way along nearly the same line.
 - [Three rails](docs/references/three-rails.mp4) pots the 7. Right spin opens the first two rebounds and checks the third near the second diamond from the left.
 

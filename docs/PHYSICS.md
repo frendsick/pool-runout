@@ -12,10 +12,10 @@ The positions and launch speeds below are estimates from the opening frames of t
 
 | Shot | Cue ball | Object ball | Target | Initial cue ball speed |
 | --- | --- | --- | --- | --- |
-| Square rebound | (158.75, 89) | None | First diamond right of the top side pocket | About 165 cm/s |
-| Power follow | (201.7, 39.2) | 4 at (218.3, 28) | Top-right corner | About 270 cm/s |
-| Three rails with right spin | (210, 14) | 7 at (239.6, 12) | Top-right corner | About 310 cm/s |
-| Reverse spin | (25.4, 40.6) | 1 at (73.7, 35.6) | Top side pocket | About 240 cm/s |
+| Square rebound | (158.75, 89) | None | First diamond right of the top side pocket | About 1.65 m/s |
+| Power follow | (201.7, 39.2) | 4 at (218.3, 28) | Top-right corner | About 2.70 m/s |
+| Three rails with right spin | (210, 14) | 7 at (239.6, 12) | Top-right corner | About 3.10 m/s |
+| Reverse spin | (25.4, 40.6) | 1 at (73.7, 35.6) | Top side pocket | About 2.40 m/s |
 
 ## Contact and roll
 
