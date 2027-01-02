@@ -4,7 +4,8 @@ priv fn setup_for(ball: ObjectBall, shot: physics.PlannedShot) -> Setup {
     Setup {
         ball, object_x: shot.object.x, object_y: shot.object.y,
         cue: Stroke {
-            x: shot.start.x, y: shot.start.y, aim: shot.aim, speed: shot.speed, height: shot.height,
+            x: shot.start.x, y: shot.start.y, aim: shot.aim, speed: shot.speed,
+            side: shot.side, height: shot.height,
         },
     }
 }

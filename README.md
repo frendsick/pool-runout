@@ -6,11 +6,13 @@ Runout is a personal 9-ball pattern solver for the browser. The goal is to open 
 
 Select 7–8–9 and press Play for each shot. The green ring marks where the cue ball will stop. When both balls finish moving, the next shot starts from that spot. Restore starting position takes you back to the 7.
 
-On a desktop, the cue ball finishes to the left of the 8’s [pocket line](docs/POOL.md#pocket-line) after you pot the 7. That angle lets you cut the 8 into the top side pocket and send the cue ball to the right for the 9.
+On a desktop, watch the cue ball roll off the bottom rail towards the middle of the table. It approaches the [pocket line](docs/POOL.md#pocket-line) of the 8 from the left. With about 21° of cut, you can pot the 8 in the top side pocket and send the cue ball right for the 9.
 
-Select Mirror the 9. Only the 9 moves in the starting layout. This time the solver plays the 7 harder to cross the line. The 8 goes into the same pocket, but the cue ball now travels left.
+Select Mirror the 9. Only the 9 moves in the starting layout. This time the solver plays the 7 with stun and a little left spin to cross the line. The 8 goes into the same pocket and the cue ball travels left.
 
-The [solver](physics/pattern.blood) tries six speeds with centre ball, one tip of bottom, and two tips of bottom. It compares complete runouts and favours shorter pots, smaller cuts, and about 50 cm between the balls. It skips shots that need a cushion or sidespin and shots that would move a later ball.
+The [solver](physics/pattern.blood) compares complete runouts using [my stroke preferences](docs/PLAYER.md#choosing-the-stroke). It tries direct pots with up to one cue ball rebound per shot and skips scratches and shots that would move a later ball.
+
+To check the margin for speed errors, the solver plays each of the first two shots 5% softer and 5% harder. It varies one speed at a time and favours routes that still leave a useful angle and enough room for the next stroke.
 
 ## Play the diamond check
 

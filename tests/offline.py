@@ -159,14 +159,25 @@ def play_pattern_by_touch(page):
     balls = page.locator(".number")
     expect(balls).to_have_text(["7", "8", "9"])
     target = page.locator(".target")
-    assert float(target.get_attribute("cx")) < 127
+    finish_x = target.get_attribute("cx")
+    assert float(finish_x) < 127
+    play = page.get_by_role("button", name="Play", exact=True)
+    play.tap()
+    # The cue ball rolls down to the bottom cushion before coming back to the 8.
+    page.wait_for_function("() => document.querySelector('.ball').cy.baseVal.value > 120")
+    expect(balls).to_have_text(["8", "9"])
+    expect(page.locator(".ball")).to_have_attribute("cx", finish_x)
+
     page.get_by_role("button", name="Mirror the 9").tap()
     assert float(target.get_attribute("cx")) > 127
+    # The outside spin on this cut is left of centre on both the gauge and the cue ball.
+    assert "Side -" in page.locator(".surface").get_attribute("aria-label")
+    tip = page.locator(".face").evaluate("face => parseFloat(face.style.getPropertyValue('--tip'))")
+    assert tip < 50
     expect(page.locator(".surface")).to_be_in_viewport(ratio=1)
 
     for remaining in [["8", "9"], ["9"], []]:
         finish = [target.get_attribute(axis) for axis in ("cx", "cy")]
-        play = page.get_by_role("button", name="Play", exact=True)
         expect(play).to_be_in_viewport(ratio=1)
         play.tap()
         # The next preview starts at the marked leave after both balls finish.
