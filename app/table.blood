@@ -104,7 +104,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
         let object = s.setup().object()
         label.push(" Cue ball starts at ${number(x)}, ${number(y)} cm.")
         label.push(" The ${active.number()} starts at ${number(object.x)}, ${number(object.y)} cm.")
-        label.push(" Aim ${number(cue.aim)}°. Tip height ${quantity(cue.height, "tip")}.")
+        label.push(" Aim ${number(cue.aim)}°. Tip height ${quantity(cue.height, "tip")}. Side ${quantity(cue.side, "tip")}.")
         for i in s.step + 1..shots.len() {
             let next = shots[i]
             label.push(" The ${next.ball.number()} is at ${number(next.object_x)}, ${number(next.object_y)} cm.")
