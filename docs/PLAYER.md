@@ -17,6 +17,6 @@ When stun with outside and follow both get me into position, my choice depends o
 | 127 cm | It depends on how I feel that day. I still like a firm stroke with almost maximum bottom and a little outside to arrive at the object ball with stun. |
 | Beyond half a table | Natural roll becomes more attractive as the distance increases. |
 
-I can usually picture the natural path of a rolling cue ball on a quarter-ball to three-quarter-ball hit. The 30° rule is a useful guide there. On a thinner hit, I find the exact departure angle harder to judge, especially with extra topspin.
+I can usually picture the natural path of a rolling cue ball on a quarter-ball to three-quarter-ball hit. The 30° rule is a useful guide there. On a fuller hit, I find the exact departure angle harder to judge, especially with extra topspin. When the shot is nearly straight, the cue ball curves much more with topspin than it does on a thin hit.
 
 For example, at 76 cm I might take a rolling half-ball hit if the natural path takes me straight into position. What I find difficult is having to get both the speed and the angle just right with a fast follow shot.
