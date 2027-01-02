@@ -22,25 +22,35 @@ pub struct Stroke {
     pub height: f64 = 0.0
 }
 
+@derive(Copy, Eq, web.Wire)
+pub enum Mode { Diamond, Free, Contact }
+
+@derive(Copy, Eq, web.Wire)
+pub enum DragTarget { Aim, Cue, Object }
+
 @derive(Default, web.Wire)
 pub struct State {
-    pub free: bool = false
+    pub mode: Mode = .Diamond
     pub stroke: Stroke = Stroke {}
+    // Straight stun setup from the contact and roll drill in docs/PHYSICS.md.
+    pub contact: Stroke = Stroke { x: 127.0, y: 57.0, aim: 0.0, speed: physics.LAUNCH_SPEED, height: -0.6 }
+    pub object_x: f64 = 127.0
+    pub object_y: f64 = 32.0
     pub left: bool = false
     pub tips: f64 = 1.0
     pub elapsed: f64 = 0.0
     pub playing: bool = false
     pub slow: bool = false
     pub pointer: Option<i32> = .None
-    pub moving_ball: bool = false
+    pub dragging: DragTarget = .Aim
 }
 
 @derive(Copy)
-pub enum Control { X, Y, Aim, Speed, Side, Height, Tips }
+pub enum Control { X, Y, ObjectX, ObjectY, Aim, Speed, Side, Height, Tips }
 
 @derive(Copy)
 pub enum Msg {
-    Free(bool)
+    Select(Mode)
     Side(bool)
     Adjust(Control, f64)
     Press(web.PointerEvent)
@@ -52,14 +62,40 @@ pub enum Msg {
     Frame(f64)
 }
 
+pub fn State.current(s: State) -> Stroke {
+    if s.mode == .Contact { s.contact } else { s.stroke }
+}
+
+priv fn Stroke.start(cue: Stroke) -> physics.Point {
+    physics.Point { x: cue.x, y: cue.y }
+}
+
+priv fn State.object(s: State) -> physics.Point {
+    physics.Point { x: s.object_x, y: s.object_y }
+}
+
 priv fn State.shot(s: State) -> physics.Shot {
-    if !s.free { return physics.diamond_check(if s.left { .Left } else { .Right }, s.tips) }
-    let cue = s.stroke
-    physics.shoot(physics.Point { x: cue.x, y: cue.y }, cue.aim, cue.speed, cue.side, cue.height)
+    if s.mode == .Diamond { return physics.diamond_check(if s.left { .Left } else { .Right }, s.tips) }
+    let cue = s.current()
+    let object: Option<physics.Point> = if s.mode == .Contact { .Some(s.object()) } else { .None }
+    physics.shoot(cue.start(), cue.aim, cue.speed, cue.side, cue.height, object)
 }
 
 priv fn sidespin(s: State) -> f64 {
-    if s.free { s.stroke.side } else if s.left { -s.tips } else { s.tips }
+    if s.mode != .Diamond { s.current().side } else if s.left { -s.tips } else { s.tips }
+}
+
+priv fn State.update(mut s: State, cue: Stroke, object: physics.Point) -> bool {
+    if cue == s.current() && object == s.object() { return false }
+    if s.mode == .Contact {
+        if !physics.can_place(cue.start(), object) { return false }
+        s.contact = cue
+        s.object_x = object.x
+        s.object_y = object.y
+    } else {
+        s.stroke = cue
+    }
+    true
 }
 
 priv fn State.restore(mut s: State) {
@@ -76,30 +112,52 @@ priv fn point_at(mut s: State, e: web.PointerEvent, press: bool) {
     let portrait = e.height > e.width
     let x = (if portrait { v } else { u }) * TABLE_LENGTH - RAIL_WIDTH
     let y = (if portrait { 1.0 - u } else { v }) * TABLE_WIDTH - RAIL_WIDTH
-    let dx = x - s.stroke.x
-    let dy = y - s.stroke.y
+    let cue = s.current()
+    let object = s.object()
+    let dx = x - cue.x
+    let dy = y - cue.y
     if press {
         let scale = std.f64.max(e.width.to_f64(), e.height.to_f64()) / TABLE_LENGTH
         let min_grab_radius_px = 20.0f64
         let reach = std.f64.max(physics.RADIUS, min_grab_radius_px / scale)
-        s.moving_ball = dx * dx + dy * dy <= reach * reach
-        if s.moving_ball { return }
+        // Touch targets may overlap on a phone. Pick the nearer centre.
+        let cue_distance_sq = dx * dx + dy * dy
+        let ox = x - object.x
+        let oy = y - object.y
+        let object_distance_sq = ox * ox + oy * oy
+        if s.mode == .Contact && object_distance_sq < cue_distance_sq && object_distance_sq <= reach * reach {
+            s.dragging = .Object
+            return
+        }
+        if cue_distance_sq <= reach * reach {
+            s.dragging = .Cue
+            return
+        }
+        s.dragging = .Aim
     }
-    if s.moving_ball {
-        let steps = POSITION_STEPS_PER_CM
-        s.stroke.x = std.f64.clamp((x * steps).round() / steps, INSET, physics.LENGTH - INSET)
-        s.stroke.y = std.f64.clamp((y * steps).round() / steps, INSET, physics.WIDTH - INSET)
-    } else if dx != 0.0 || dy != 0.0 {
+    if s.dragging == .Aim {
+        if dx == 0.0 && dy == 0.0 { return }
         let half_turn_steps = 180.0 * AIM_STEPS_PER_DEGREE
         let steps = std.f64.atan2(dx, -dy) * half_turn_steps / std.f64.PI
-        s.stroke.aim = steps.round() / AIM_STEPS_PER_DEGREE
+        cue.aim = steps.round() / AIM_STEPS_PER_DEGREE
+    } else {
+        let steps = POSITION_STEPS_PER_CM
+        let px = std.f64.clamp((x * steps).round() / steps, INSET, physics.LENGTH - INSET)
+        let py = std.f64.clamp((y * steps).round() / steps, INSET, physics.WIDTH - INSET)
+        if s.dragging == .Object {
+            object = physics.Point { x: px, y: py }
+        } else {
+            cue.x = px
+            cue.y = py
+        }
     }
+    let _ = s.update(cue, object)
 }
 
 priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     match msg {
-        .Free(free) => if s.free != free {
-            s.free = free
+        .Select(mode) => if s.mode != mode {
+            s.mode = mode
             s.restore()
         },
         .Side(left) => if left != s.left {
@@ -107,18 +165,21 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             s.restore()
         },
         .Adjust(control, value) => {
-            let previous = s.stroke
+            let cue = s.current()
+            let object = s.object()
             let tips = s.tips
             match control {
-                .X => s.stroke.x = value,
-                .Y => s.stroke.y = value,
-                .Aim => s.stroke.aim = value,
-                .Speed => s.stroke.speed = value,
-                .Side => s.stroke.side = value,
-                .Height => s.stroke.height = value,
+                .X => cue.x = value,
+                .Y => cue.y = value,
+                .ObjectX => object.x = value,
+                .ObjectY => object.y = value,
+                .Aim => cue.aim = value,
+                .Speed => cue.speed = value,
+                .Side => cue.side = value,
+                .Height => cue.height = value,
                 .Tips => s.tips = value,
             }
-            if previous != s.stroke || tips != s.tips { s.restore() }
+            if s.update(cue, object) || tips != s.tips { s.restore() }
         },
         .Press(e) => if s.pointer is .None && e.button == 0 {
             s.pointer = .Some(e.pointer_id)
@@ -153,27 +214,32 @@ priv fn listen(s: State, mut sub: web.Subs<Msg>) {
 
 priv fn draw(s: State, mut v: web.View<Msg>) {
     let shot = s.shot()
-    let end = shot.at(shot.duration)
-    v.main(class: if s.free { "free" } else { "drill" }) { v =>
+    let end = shot.cue.at(shot.duration)
+    v.main(class: match s.mode { .Diamond => "drill", .Free => "free", .Contact => "free contact" }) { v =>
         v.attr("style", "--table-length:${TABLE_LENGTH};--table-width:${TABLE_WIDTH}")
         v.header { v =>
             v.h1(class: "wordmark") { v => v.text("Runout") }
             v.div(class: "switch", role: "group", label: "Shot setup") { v =>
-                toggle(mut v, "diamond", "Diamond check", !s.free, .Free(false))
-                toggle(mut v, "free", "Free shot", s.free, .Free(true))
+                toggle(mut v, "diamond", "Diamond check", s.mode == .Diamond, .Select(.Diamond))
+                toggle(mut v, "free", "Free shot", s.mode == .Free, .Select(.Free))
+                toggle(mut v, "contact", "Contact", s.mode == .Contact, .Select(.Contact))
             }
-            if s.free {
+            if s.mode != .Diamond {
                 v.p(class: "hint") { v =>
                     if s.elapsed > 0.0 || s.playing {
-                        v.text(if shot.pocketed { "Scratch" } else { "Restore to drag the cue ball" })
+                        if shot.cue.pocketed { v.text("Scratch") }
+                        else if s.mode == .Contact { v.text("Restore to move the balls") }
+                        else { v.text("Restore to drag the cue ball") }
+                    } else if s.mode == .Contact {
+                        v.text("Drag either ball. Tap the cloth to aim.")
                     } else { v.text("Drag the ball to move. Tap the cloth to aim.") }
                 }
             }
         }
-        let result = if s.free {
-            if shot.pocketed { "Cue ball drops into a pocket" } else { "Cue ball stops on the cloth" }
+        let result = if s.mode != .Diamond {
+            if shot.cue.pocketed { "Cue ball drops into a pocket" } else { "Cue ball stops on the cloth" }
         } else {
-            let offset = (end.x - shot.start.x).abs() / physics.DIAMOND
+            let offset = (end.x - shot.cue.start.x).abs() / physics.DIAMOND
             let distance = quantity(offset, "diamond")
             let direction = if s.left { "left" } else { "right" }
             if s.tips == 0.0 { "Straight back" } else { "${distance} ${direction}" }
@@ -181,8 +247,8 @@ priv fn draw(s: State, mut v: web.View<Msg>) {
         table(mut v, s, shot, end, result)
         v.div(class: "controls") { v =>
             gauge(mut v, s)
-            if s.free {
-                free_controls(mut v, s.stroke)
+            if s.mode != .Diamond {
+                free_controls(mut v, s)
             } else {
                 diamond_controls(mut v, s, result)
             }

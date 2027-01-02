@@ -32,8 +32,8 @@ header, .switch, .playback, button, .reading, .scale {
 }
 
 header, .controls { padding-inline: 8px }
-header { justify-content: space-between }
-header .switch { order: 1 }
+header { justify-content: space-between; gap: 6px; text-align: center }
+header .switch { order: 1; white-space: nowrap }
 .wordmark { margin: 0; font-size: 1.65rem; font-weight: 750; letter-spacing: -.055em }
 .hint { color: var(--muted); font-size: .9rem; margin: 0 }
 
@@ -73,7 +73,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   box-shadow: 0 10px 24px #0007;
 }
 .editable { cursor: crosshair; touch-action: none }
-.editable .ball { cursor: grab }
+.editable .ball, .editable .object-ball { cursor: grab }
 .route, #arrow path, .straight, .measure, .target {
   fill: none;
   stroke: white;
@@ -82,12 +82,17 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   stroke-linecap: round;
 }
 .route { marker-mid: url(#arrow) }
+.object-route { stroke-dasharray: 2 1.5 }
 #arrow path { stroke-width: 1.2 }
 .straight { stroke-dasharray: .7 1.8; opacity: .58; stroke-width: .38 }
 .measure, .target { stroke: var(--mint); stroke-width: .6 }
 .target { fill: #003e4855 }
 .scratch { fill: #ffa97077; stroke: #ffc294; stroke-dasharray: 2 1 }
-.ball { fill: url(#ivory); filter: drop-shadow(0 .72px .55px #001427cf) }
+.ball { fill: url(#ivory) }
+.object-ball { fill: url(#yellow) }
+.object-ball .spot { fill: #fff }
+.object-ball .number { stroke: #151718; stroke-width: .54; fill: none; stroke-linejoin: round }
+.ball, .object-ball { filter: drop-shadow(0 .72px .55px #001427cf) }
 .cue { fill: #be8143; filter: drop-shadow(.3px 0 .4px #001728) }
 .cue path:nth-child(2) { stroke: #f6cf8b; stroke-width: .5 }
 .cue path:last-child { stroke: #eee7d8; stroke-width: 1.16 }
@@ -99,7 +104,8 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   gap: clamp(20px, 3vw, 44px);
 }
 .settings { display: grid; align-items: center; gap: 2px clamp(16px, 2.4vw, 42px) }
-.free .settings { grid-template: repeat(2, auto) / repeat(3, 1fr); grid-auto-flow: column }
+.free .settings { grid-template: repeat(2, auto) / repeat(3, 1fr); grid-auto-flow: column; column-gap: clamp(9px, 1.5vw, 22px) }
+.contact .settings { grid-template-columns: repeat(4, 1fr) }
 .drill .settings { grid-template-columns: 1fr auto }
 .mirror { display: grid; justify-items: center; gap: 10px }
 .offset { font-size: .86rem; text-align: center; width: 230px }
@@ -191,6 +197,12 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 .play:active { background: #42d4a9 }
 .play svg { width: 23px; fill: currentColor; stroke: none }
 
+@media (max-width: 1060px), (max-height: 830px) {
+  .contact { --panel: 244px }
+  .contact .reading { flex-direction: column; font-size: .8rem }
+  .contact .slider input { height: 24px }
+}
+
 @media (max-width: 1030px), (max-height: 700px), (orientation: portrait) {
   main {
     --panel: 184px;
@@ -198,6 +210,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
     margin: 8px auto;
     width: min(96vw, max(650px, calc((100svh - var(--panel)) * var(--table-ratio))));
   }
+  .contact { --panel: 204px }
   header, .controls { padding-inline: 2px }
   .wordmark { font-size: 1.3rem }
   .hint { font-size: .82rem }
@@ -217,8 +230,10 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 }
 
 @media (orientation: portrait) {
+  .object-ball .number { transform: rotate(-90deg) }
   main { width: min(94vw, 650px) }
-  header { flex-wrap: wrap; row-gap: 6px }
+  header { flex-wrap: wrap }
+  header .switch button { padding-inline: clamp(3px, 8vw - 22px, 13px) }
   .hint { order: 1; width: 100%; text-align: center }
   .controls { grid-template-columns: auto 1fr; gap: 8px }
   .settings { grid-column: 1 / -1; grid-row: 1 }
@@ -229,6 +244,9 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   .reading { font-size: clamp(.68rem, 3.1vw, .85rem) }
   .drill { --panel: 248px }
   .free { --panel: 294px }
+  .contact { --panel: 328px }
+  .contact .reading { flex-direction: column; font-size: clamp(.68rem, 3.1vw, .85rem) }
+  .contact .slider input { height: 28px }
   .table {
     width: min(100%, max(100px, calc((100svh - var(--panel)) / var(--table-ratio))));
     margin: auto;
@@ -244,8 +262,10 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
   }
 }
 
-@media (max-width: 385px) {
+@media (max-width: 385px), (orientation: portrait) and (max-height: 510px) {
   .free { --panel: 278px }
+  .contact { --panel: 306px }
+  .reading, .contact .reading { font-size: .68rem }
   .wordmark { font-size: 1.13rem }
   .switch button { padding: 0 10px; font-size: .77rem }
   .settings { column-gap: 9px }
@@ -267,10 +287,16 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
     column-gap: var(--controls-gap);
   }
   header { grid-column: 1 / -1 }
+  .contact { --controls-width: 268px }
+  .contact .controls { display: grid; grid-template-columns: auto 1fr; gap: 8px }
+  .contact .reading { flex-direction: row; font-size: .72rem }
+  .contact .playback { justify-self: end }
+  .contact .play { width: 96px }
   .hint { font-size: .72rem }
   .controls { display: flex; flex-direction: column; gap: clamp(2px, 10svh - 30px, 14px) }
   .settings { order: 1; width: 100% }
   .free .settings { grid-template: repeat(3, auto) / repeat(2, 1fr); grid-auto-flow: row }
+  .contact .settings { grid-template-rows: repeat(4, auto); grid-column: 1 / -1; grid-row: 1 }
   .drill .settings { display: flex; flex-direction: column-reverse; gap: 2px }
   .playback { order: 2 }
   .spin { width: 100% }
@@ -282,7 +308,7 @@ button[aria-pressed="true"] { color: var(--mint); background: #1b3934; box-shado
 }
 
 @media (orientation: landscape) and (max-height: 595px) and (min-height: 551px) {
-  .reading { font-size: .73rem }
+  .reading, .contact .reading { font-size: .73rem }
 }
 
 @media (forced-colors: active) {

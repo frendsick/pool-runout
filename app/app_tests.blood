@@ -123,3 +123,69 @@ test "only the pointer that started a drag can move the ball or release it" {
     player.send(.Drag(press))
     assert player.state().stroke == Stroke { x: 127.0, y: 63.5 }
 }
+
+test "the free shot and contact drill keep separate strokes and starting positions" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("free")
+    assert player.input("x", "92")
+    assert player.click("contact")
+    assert player.input("y", "85")
+    assert player.input("object-x", "129.9")
+    assert player.input("height", "2")
+    assert player.click("play")
+    player.send(.Frame(0.1))
+    assert player.click("free")
+    assert !player.state().playing && player.state().elapsed == 0.0
+    assert player.state().current() == Stroke { x: 92.0 }
+    assert player.click("contact")
+    assert player.state().current() == Stroke { x: 127.0, y: 85.0, aim: 0.0, speed: 165.0, height: 2.0 }
+    assert player.state().object_x == 129.9 && player.state().object_y == 32.0
+}
+
+test "position sliders stop before overlap and reopen when the balls move apart" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("contact")
+    assert player.click("play")
+    player.send(.Frame(0.1))
+    assert !player.input("object-x", "NaN")
+    assert !player.input("object-y", "51.3")
+    assert !player.input("y", "37.7")
+    assert player.state().playing && player.state().elapsed == 0.1
+    assert player.input("object-y", "51.2")
+    assert !player.state().playing && player.state().elapsed == 0.0
+    assert player.input("object-x", "133")
+    assert player.input("object-y", "57")
+    assert !player.input("x", "127.3")
+    assert player.input("x", "127.2")
+    assert player.input("y", "30")
+    assert player.input("x", "150")
+}
+
+test "dragging the nearer ball on a small portrait table keeps the balls apart" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("contact")
+    assert player.input("object-y", "47")
+    // With one pixel per cm, the two 20 px touch targets overlap.
+    let press = web.PointerEvent {
+        pointer_id: 1, width: 157.0, height: 284.0,
+        local_x: 95.0, local_y: 142.0,
+    }
+    let drag = press
+    drag.local_x = 85.0
+    player.send(.Press(press))
+    player.send(.Drag(drag))
+    assert player.state().object_y == 47.0
+    drag.local_y = 152.0
+    player.send(.Drag(drag))
+    player.send(.Release(1))
+    assert player.state().object_x == 137.0 && player.state().object_y == 57.0
+    assert player.state().current().x == 127.0
+    press.local_x = 85.0
+    player.send(.Press(press))
+    player.send(.Drag(drag))
+    assert player.state().current().x == 127.0
+    drag.local_x = 55.0
+    player.send(.Drag(drag))
+    assert player.state().current().x == 137.0 && player.state().current().y == 87.0
+    assert player.state().object_y == 57.0
+}

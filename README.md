@@ -18,6 +18,27 @@ The white line follows the centre of the ball. A green ring marks where it stops
 
 Select ¼× for slow motion. You can change playback speed while the ball moves. Pause and resume to inspect a rebound, or select Restore starting position to keep the stroke and change one setting. Replay repeats the shot from the start.
 
+## Compare stun, follow, and draw
+
+Select Contact to set up the [straight shot](docs/PHYSICS.md#contact-and-roll). The cue ball starts at (127, 57) cm and the 1 at (127, 32) cm. The dashed line shows where the 1 will go.
+
+Play the shot at 165 cm/s with Height at −0.6 tips. The cue ball loses its backspin just as it hits the 1. It stops while the 1 rolls into the top side pocket. Try Height at +2 for follow and −2 for draw. Watch at ¼× to see the cue ball slow almost to a stop before it moves forward or back. With full follow on this line, the cue ball scratches.
+
+Return Height to −0.6 tips. Move Cue Y to 47 cm for a shorter approach. The cue ball still has backspin at contact, so it draws back. At 100 cm it has time to develop forward roll.
+
+To compare hit thickness, return Cue Y to 57 cm and aim at 0°. Drag the 1 or use Object X and Object Y. The sliders stop before the balls overlap. To move past the other ball, move clear on the other axis first.
+
+These positions keep the distance to contact within a millimetre of the straight shot.
+
+| Hit | X (cm) | Y (cm) |
+| --- | ---: | ---: |
+| Full | 127 | 32 |
+| Three-quarter | 128.4 | 32.2 |
+| Half | 129.9 | 32.8 |
+| Quarter | 131.3 | 34 |
+
+With a thinner hit, the 1 leaves more slowly and the cue ball keeps more of its speed. Try the half-ball hit with follow. The cue ball starts along the tangent and bends forward as the spin takes hold.
+
 ## Run locally
 
 Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) and put Clang and `wasm-ld` on your `PATH`. From the repository root, build the [blood-web CLI](https://github.com/anomalyco/blood-web/tree/3d09b9d3a2099c84f9745422fa05c2d1a091cdfa/pkg/web/cli) and fetch the dependencies while online.
@@ -44,11 +65,13 @@ To play on a phone on the same trusted network, replace `127.0.0.1` in the comma
 
 Run `blood test physics --engine native` to check the shot without a browser. The [first two reference shots](docs/references/diamond-check.mp4) give the rebound speed and angle for the square approach. Angled rebounds and spin loss are estimates. The model assumes the ball rolls immediately after each rebound.
 
+At contact, the balls exchange the components of their velocities along the line between their centres. The model ignores friction between the balls. After a very slow repeat contact, both balls resume rolling to avoid a series of tiny impacts.
+
 Run `blood test --engine native` to include the controls. See [Testing Runout](docs/TESTING.md) for the offline browser test and guidance on which tests to keep.
 
 ## Next single shots
 
-Add an optional object ball to compare stun, follow, and draw. Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion.
+Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion.
 
 ## First pattern
 

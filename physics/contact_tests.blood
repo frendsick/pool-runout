@@ -1,0 +1,144 @@
+namespace physics
+
+priv fn straight(height: f64, start_y: f64 = 57.0) -> Shot {
+    shoot(Point { x: 127.0, y: start_y }, 0.0, 165.0, 0.0, height, .Some(Point { x: 127.0, y: 32.0 }))
+}
+
+test "straight stun stops at contact while the object ball runs to the top side" {
+    let shot = straight(-0.6)
+    let object = shot.object.get()?
+    let contact = shot.cue.duration
+    assert contact > 0.12 && contact < 0.14
+    assert (shot.cue.at(contact).y - 37.715).abs() < POSITION_TOLERANCE_CM
+    assert shot.cue.at(contact) == shot.cue.at(shot.duration)
+    assert object.at(contact) == object.start
+    assert object.at(contact + 0.01).y < 31.0
+    assert object.pocketed && object.at(shot.duration).y < 0.0
+    assert shot.duration == object.duration && shot.duration > contact
+}
+
+test "follow and draw pick up speed immediately from a near stop" {
+    for height in [-2.0f64, 2.0] {
+        let shot = straight(height)
+        let object = shot.object.get()?
+        let contact = shot.cue.legs[0].duration
+        let sign = if height > 0.0 { -1.0 } else { 1.0 }
+        let y = shot.cue.at(contact).y
+        let early = sign * (shot.cue.at(contact + 0.01).y - y)
+        let late = sign * (shot.cue.at(contact + 0.1).y - y)
+        assert early > 0.0 && early < 0.02
+        assert late > 0.8 && late < 1.1
+        assert object.pocketed && object.duration < shot.duration
+        assert shot.duration == shot.cue.duration
+        assert shot.cue.pocketed == (height > 0.0)
+    }
+}
+
+test "distance turns the same low stroke from draw into natural follow" {
+    let near = straight(-0.6, 47.0).cue
+    let far = straight(-0.6, 100.0).cue
+    assert near.at(near.duration).y > 38.0
+    assert far.at(far.duration).y < 37.0
+}
+
+// Place each object ball so contact occurs at the same cue position and speed.
+priv fn cut(fraction: f64, height: f64) -> Shot {
+    let offset = 5.715 * (1.0 - fraction)
+    let object = Point { x: 127.0 + offset, y: 37.715 - (5.715 * 5.715 - offset * offset).sqrt() }
+    shoot(Point { x: 127.0, y: 57.0 }, 0.0, 165.0, 0.0, height, .Some(object))
+}
+
+priv fn speed_after(path: Path, t: f64) -> f64 {
+    let dt = 0.0001f64
+    let start = path.at(t)
+    let end = path.at(t + dt)
+    let dx = end.x - start.x
+    let dy = end.y - start.y
+    (dx * dx + dy * dy).sqrt() / dt
+}
+
+test "thinner hits pass less speed to the object ball and keep more on the cue" {
+    let previous: Option<(f64, f64)> = .None
+    for fraction in [1.0f64, 0.75, 0.5, 0.25] {
+        let shot = cut(fraction, -0.6)
+        let object = shot.object.get()?
+        let t = shot.cue.legs[0].duration
+        let cue_speed = speed_after(shot.cue, t)
+        let object_speed = speed_after(object, t)
+        if previous is .Some(pair) {
+            assert cue_speed > pair.0 && object_speed < pair.1
+        }
+        previous = .Some((cue_speed, object_speed))
+    }
+}
+
+test "a cut leaves along the tangent before spin bends the path" {
+    for height in [-2.0f64, 2.0] {
+        let shot = cut(0.75, height)
+        let path = shot.cue
+        let object = shot.object.get()?
+        let contact = path.legs[0].duration
+        let start = path.end(0)
+        let control = path.control(1).get()?
+        let nx = object.start.x - start.x
+        let ny = object.start.y - start.y
+        let initial = path.at(contact + 0.0001)
+        let along = (initial.x - start.x) * nx + (initial.y - start.y) * ny
+        assert initial.x < start.x && along.abs() < 0.00001
+        let middle = path.at(contact + path.legs[1].duration / 2.0)
+        let end = path.end(1)
+        assert (middle.x - (start.x + 2.0 * control.x + end.x) / 4.0).abs() < POSITION_TOLERANCE_CM
+        assert (middle.y - (start.y + 2.0 * control.y + end.y) / 4.0).abs() < POSITION_TOLERANCE_CM
+        let bend = (end.x - start.x) * nx + (end.y - start.y) * ny
+        assert bend * height > 0.0
+    }
+}
+
+test "a miss or a ball stopping short leaves the object stationary" {
+    let start = Point { x: 127.0, y: 57.0 }
+    for (x, speed) in [(133.0f64, 165.0f64), (127.0, 20.0)] {
+        let shot = shoot(start, 0.0, speed, 0.0, 0.0, .Some(Point { x, y: 32.0 }))
+        let object = shot.object.get()?
+        let single = shoot(start, 0.0, speed, 0.0, 0.0)
+        assert shot.duration == single.duration
+        assert shot.cue.at(shot.duration) == single.cue.at(single.duration)
+        assert object.count() == 0 && object.at(shot.duration) == object.start
+    }
+}
+
+test "a rebound can knock the cue ball back into motion" {
+    let shot = shoot(Point { x: 70.0, y: 57.0 }, 0.0, 165.0, 0.0, -0.6, .Some(Point { x: 70.0, y: 32.0 }))
+    let object = shot.object.get()?
+    assert (object.end(0).y - 2.8575).abs() < POSITION_TOLERANCE_CM
+    assert shot.cue.at(0.4) == shot.cue.end(0)
+    assert shot.cue.at(1.0).y > 45.0
+}
+
+test "a full follow shot can scratch while it is still accelerating" {
+    let shot = shoot(Point { x: 127.0, y: 99.0 }, 180.0, 350.0, 0.0, 2.0, .Some(Point { x: 127.0, y: 124.0 }))
+    assert shot.cue.pocketed
+    assert shot.cue.at(shot.duration).y < 128.0
+}
+
+test "when the object ball reverses after a second hit the preview follows it" {
+    let shot = shoot(Point { x: 70.0, y: 57.0 }, 0.0, 165.0, 0.0, 0.0, .Some(Point { x: 70.0, y: 32.0 }))
+    let object = shot.object.get()?
+    let turn = object.legs[2].begin
+    assert object.at(turn + 0.05).y < object.at(turn).y
+    assert object.at(turn + 0.2).y > object.at(turn + 0.05).y
+    assert object.control(2) is .Some(_)
+}
+
+test "follow can press two moving balls together after a frozen rail hit" {
+    let shot = shoot(Point { x: 5.0, y: 7.0 }, 0.0, 20.0, 2.0, 2.0, .Some(Point { x: 9.0, y: 2.8575 }))
+    let object = shot.object.get()?
+    assert shot.cue.count() < 10 && object.count() < 10
+    for i in 0u64..=100 {
+        let t = i.to_f64() / 100.0
+        let a = shot.cue.at(t)
+        let b = object.at(t)
+        let dx = a.x - b.x
+        let dy = a.y - b.y
+        assert (dx * dx + dy * dy).sqrt() >= 5.71499
+    }
+}

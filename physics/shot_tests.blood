@@ -2,11 +2,12 @@ namespace physics
 
 test "tip height and launch speed control the roll to a stop" {
     let start = Point { x: 64.0, y: 80.0 }
-    let bottom = shoot(start, 0.0, 40.0, 0.0, -2.0)
-    let centre = shoot(start, 0.0, 40.0, 0.0, 0.0)
-    let top = shoot(start, 0.0, 40.0, 0.0, 2.0)
-    let soft = shoot(start, 0.0, 20.0, 0.0, 0.0)
+    let bottom = shoot(start, 0.0, 40.0, 0.0, -2.0).cue
+    let centre = shoot(start, 0.0, 40.0, 0.0, 0.0).cue
+    let top = shoot(start, 0.0, 40.0, 0.0, 2.0).cue
+    let soft = shoot(start, 0.0, 20.0, 0.0, 0.0).cue
     assert !top.pocketed && top.count() == 1
+    assert centre.control(0) is .None
     assert top.end(0).y < centre.end(0).y
     assert bottom.end(0).y > centre.end(0).y
     assert soft.end(0).y > centre.end(0).y
@@ -15,8 +16,8 @@ test "tip height and launch speed control the roll to a stop" {
 }
 
 test "free shots play past the diamond check along the same route" {
-    let drill = diamond_check(.Right, 1.5)
-    let shot = shoot(drill.start, 0.0, LAUNCH_SPEED, 1.5, 0.0)
+    let drill = diamond_check(.Right, 1.5).cue
+    let shot = shoot(drill.start, 0.0, LAUNCH_SPEED, 1.5, 0.0).cue
     assert shot.count() > 2
     assert shot.end(0) == drill.end(0)
     assert shot.end(1) == drill.end(1)
@@ -25,7 +26,7 @@ test "free shots play past the diamond check along the same route" {
 
 test "a ball against a cushion can rebound immediately" {
     let start = Point { x: 72.0, y: RADIUS }
-    let shot = shoot(start, 0.0, 60.0, 0.0, 0.0)
+    let shot = shoot(start, 0.0, 60.0, 0.0, 0.0).cue
     assert shot.at(0.0) == start
     assert shot.at(0.1).y > start.y
     assert shot.at(shot.duration).y > shot.at(0.1).y
@@ -35,9 +36,9 @@ priv fn side_offsets(aim: f64) -> (f64, f64) {
     // Approach the same spot from one diamond away to keep impact speed fixed.
     let contact = Point { x: 50.0, y: RADIUS }
     let start = advance(contact, direction(aim), -DIAMOND)
-    let running = shoot(start, aim, LAUNCH_SPEED, 1.0, 0.0)
-    let plain = shoot(start, aim, LAUNCH_SPEED, 0.0, 0.0)
-    let check = shoot(start, aim, LAUNCH_SPEED, -1.0, 0.0)
+    let running = shoot(start, aim, LAUNCH_SPEED, 1.0, 0.0).cue
+    let plain = shoot(start, aim, LAUNCH_SPEED, 0.0, 0.0).cue
+    let check = shoot(start, aim, LAUNCH_SPEED, -1.0, 0.0).cue
     assert running.end(0) == plain.end(0) && plain.end(0) == check.end(0)
 
     // Compare the paths where they first reach the opposite long rail.
@@ -56,6 +57,7 @@ test "running and check side deflect the rebound less at glancing angles" {
 }
 
 test "a rolling ball with no contact travels until it stops" {
-    let (distance, duration, speed) = travel(24.0, 24.0, .None)
-    assert distance == 24.0 && duration == 2.0 && speed == 0.0
+    let shot = shoot(Point { x: 50.0, y: 50.0 }, 0.0, 24.0, 0.0, 1.6)
+    assert (shot.duration - 2.0).abs() < 0.00001
+    assert (shot.cue.at(shot.duration).y - 26.0).abs() < POSITION_TOLERANCE_CM
 }
