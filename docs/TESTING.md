@@ -26,7 +26,19 @@ The browser test serves `target/dist` on a temporary local port. It disconnects 
 
 ## Choosing what to test
 
-**Physics.** Check [reference shots](PHYSICS.md) within a tolerance that reflects the accuracy of the reference. Check relationships across inputs. In the diamond check, each step on the slider should move the finish farther from the line straight back. Switching sides should mirror the path.
+### Shot physics
+
+Use [reference shots](PHYSICS.md) when you know what should happen at a particular setting. Keep the one- and two-tip diamond checks. A rebound can be symmetric and still fall a diamond short. Set the tolerance from the accuracy of the reference. The [pocket tests](../physics/pockets_tests.blood) cover both sides of a jaw clearance, where a small change in aim can turn a scratch into a rebound.
+
+Check every input when the set is small and a single bad step matters. Keep all 200 increments in the [diamond check](../physics/diamond_tests.blood). Comparing each finish with the previous one catches a flat spot, a reversal, or a jump that sampling could miss. Check left against right at every step. A direct shot into each of the six pockets catches a misplaced opening.
+
+Use [Blood’s generated property tests](https://github.com/anomalyco/blood/blob/v0.0.30/docs/guide/testing.md) when the combinations are too numerous to enumerate and the same rule applies across them. Retain the existing examples and add a property for left-right symmetry for [free shots](../physics/shot_tests.blood). A sign error on an angled rebound could pass the square diamond check and the fixed glancing shots.
+
+Generate valid starting positions, aim angles, speeds, sidespin, and tip heights. Reflect the starting x coordinate about the centre line (`254 cm − x`), reverse the signs of aim and sidespin, and keep y, speed, and height fixed. Both shots should scratch or both stay on the table. Compare durations and sample the paths at matching times, including after rebounds. Allow for rounding when checking that the x coordinates sum to 254 cm and the y coordinates match.
+
+Use a fixed seed with `verify.property`. Replay a failure and inspect the smallest case Blood finds. If it exposes a bug, keep the case as a regression test when it adds coverage beyond the existing examples.
+
+### Controls, playback, and patterns
 
 **Controls.** Use `web.TestApp` to play through a sequence of actions. For example, check that Resume continues from the paused position and Replay starts the same shot over. Use a browser for behavior that depends on the built site, such as the first shot offline.
 
