@@ -139,7 +139,7 @@ test "the free shot and contact drill keep separate strokes and starting positio
     assert player.state().current() == Stroke { x: 92.0 }
     assert player.click("contact")
     assert player.state().current() == Stroke { x: 127.0, y: 85.0, aim: 0.0, speed: 165.0, height: 2.0 }
-    assert player.state().object_x == 129.9 && player.state().object_y == 32.0
+    assert player.state().contact.object_x == 129.9 && player.state().contact.object_y == 32.0
 }
 
 test "position sliders stop before overlap and reopen when the balls move apart" {
@@ -174,11 +174,11 @@ test "dragging the nearer ball on a small portrait table keeps the balls apart" 
     drag.local_x = 85.0
     player.send(.Press(press))
     player.send(.Drag(drag))
-    assert player.state().object_y == 47.0
+    assert player.state().contact.object_y == 47.0
     drag.local_y = 152.0
     player.send(.Drag(drag))
     player.send(.Release(1))
-    assert player.state().object_x == 137.0 && player.state().object_y == 57.0
+    assert player.state().contact.object_x == 137.0 && player.state().contact.object_y == 57.0
     assert player.state().current().x == 127.0
     press.local_x = 85.0
     player.send(.Press(press))
@@ -187,5 +187,35 @@ test "dragging the nearer ball on a small portrait table keeps the balls apart" 
     drag.local_x = 55.0
     player.send(.Drag(drag))
     assert player.state().current().x == 137.0 && player.state().current().y == 87.0
-    assert player.state().object_y == 57.0
+    assert player.state().contact.object_y == 57.0
+}
+
+test "load another contact shot during playback and reload it after editing" {
+    let player = web.TestApp.new(app(), ())?
+    assert player.click("contact")
+    let straight = player.state().contact
+    assert player.click("slow")
+    for (name, number, speed) in [
+        ("Power follow", "4", 270.0f64), ("Reverse spin", "1", 240.0), ("Three rails", "7", 310.0),
+    ] {
+        assert player.click("play")
+        player.send(.Frame(0.2))
+        assert player.click(name)
+        assert !player.state().playing && player.state().elapsed == 0.0 && player.state().slow
+        assert player.state().current().speed == speed
+        assert player.render_html().contains("The ${number} ball drops into a pocket")
+    }
+
+    let rails = player.state().contact
+    assert player.input("object-x", "237")
+    assert player.input("side", "0")
+    assert player.click("play")
+    player.send(.Frame(1.0))
+    assert player.state().elapsed == 0.25
+    assert player.click("restore")
+    assert player.state().contact.object_x == 237.0 && player.state().current().side == 0.0
+    assert player.click("Three rails")
+    assert player.state().contact == rails
+    assert player.click("Straight")
+    assert player.state().contact == straight
 }

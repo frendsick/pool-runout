@@ -20,7 +20,7 @@ Select ¼× for slow motion. You can change playback speed while the ball moves.
 
 ## Compare stun, follow, and draw
 
-Select Contact to set up the [straight shot](docs/PHYSICS.md#contact-and-roll). The cue ball starts at (127, 57) cm and the 1 at (127, 32) cm. The dashed line shows where the 1 will go.
+Select Contact, then Straight to set up the [straight shot](docs/PHYSICS.md#contact-and-roll). The cue ball starts at (127, 57) cm and the 1 at (127, 32) cm. The dashed line shows where the 1 will go.
 
 Play the shot at 165 cm/s with Height at −0.6 tips. The cue ball loses its backspin just as it hits the 1. It stops while the 1 rolls into the top side pocket. Try Height at +2 for follow and −2 for draw. Watch at ¼× to see the cue ball slow almost to a stop before it moves forward or back. With full follow on this line, the cue ball scratches.
 
@@ -38,6 +38,16 @@ These positions keep the distance to contact within a millimetre of the straight
 | Quarter | 131.3 | 34 |
 
 With a thinner hit, the 1 leaves more slowly and the cue ball keeps more of its speed. Try the half-ball hit with follow. The cue ball starts along the tangent and bends forward as the spin takes hold.
+
+## Replay the reference shots
+
+Select Contact and choose a shot. Play it at normal speed first. Then select ¼× and Replay to watch the cue ball through contact and off the cushions.
+
+- [Power follow](docs/references/power-follow.mp4) pots the 4. The cue ball nearly stops, picks up speed, and crosses into the left half of the table after two cushions. Try raising Speed to 350 cm/s to reach the left cushion.
+- [Reverse spin](docs/references/reverse-spin.mp4) pots the 1. The cue ball checks off the bottom cushion and comes back a short way along nearly the same line.
+- [Three rails](docs/references/three-rails.mp4) pots the 7. Right spin opens the first two rebounds and checks the third near the second diamond from the left.
+
+To change one setting, select Restore starting position and adjust a slider. Select the shot name again to reload the original [setup](docs/PHYSICS.md#setting-up-the-shots).
 
 ## Run locally
 
@@ -63,15 +73,11 @@ To play on a phone on the same trusted network, replace `127.0.0.1` in the comma
 
 ## Test the shot
 
-Run `blood test physics --engine native` to check the shot without a browser. The [first two reference shots](docs/references/diamond-check.mp4) give the rebound speed and angle for the square approach. Angled rebounds and spin loss are estimates. The model assumes the ball rolls immediately after each rebound.
+Run `blood test physics --engine native` to check the shot without a browser. The [diamond check](docs/references/diamond-check.mp4) sets the rebound speed and angle for a square approach. The other [clips](docs/references/README.md#shot-playback) give estimates for rolling resistance and spin loss. With running side, the ball slides briefly after the rebound. Check side takes speed off at the cushion.
 
 At contact, the balls exchange the components of their velocities along the line between their centres. The model ignores friction between the balls. After a very slow repeat contact, both balls resume rolling to avoid a series of tiny impacts.
 
 Run `blood test --engine native` to include the controls. See [Testing Runout](docs/TESTING.md) for the offline browser test and guidance on which tests to keep.
-
-## Next single shots
-
-Check the [reference shots](docs/PHYSICS.md) at normal speed and in slow motion.
 
 ## First pattern
 

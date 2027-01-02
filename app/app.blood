@@ -28,14 +28,23 @@ pub enum Mode { Diamond, Free, Contact }
 @derive(Copy, Eq, web.Wire)
 pub enum DragTarget { Aim, Cue, Object }
 
+@derive(Copy, Eq, web.Wire)
+pub enum ObjectBall { One, Four, Seven }
+
+// Default to the straight stun drill in docs/PHYSICS.md.
+@derive(Copy, Eq, web.Wire)
+pub struct Setup {
+    pub cue: Stroke = Stroke { x: 127.0, y: 57.0, aim: 0.0, speed: physics.LAUNCH_SPEED, height: -0.6 }
+    pub object_x: f64 = 127.0
+    pub object_y: f64 = 32.0
+    pub ball: ObjectBall = .One
+}
+
 @derive(Default, web.Wire)
 pub struct State {
     pub mode: Mode = .Diamond
     pub stroke: Stroke = Stroke {}
-    // Straight stun setup from the contact and roll drill in docs/PHYSICS.md.
-    pub contact: Stroke = Stroke { x: 127.0, y: 57.0, aim: 0.0, speed: physics.LAUNCH_SPEED, height: -0.6 }
-    pub object_x: f64 = 127.0
-    pub object_y: f64 = 32.0
+    pub contact: Setup = Setup {}
     pub left: bool = false
     pub tips: f64 = 1.0
     pub elapsed: f64 = 0.0
@@ -51,6 +60,7 @@ pub enum Control { X, Y, ObjectX, ObjectY, Aim, Speed, Side, Height, Tips }
 @derive(Copy)
 pub enum Msg {
     Select(Mode)
+    Load(Setup)
     Side(bool)
     Adjust(Control, f64)
     Press(web.PointerEvent)
@@ -63,7 +73,7 @@ pub enum Msg {
 }
 
 pub fn State.current(s: State) -> Stroke {
-    if s.mode == .Contact { s.contact } else { s.stroke }
+    if s.mode == .Contact { s.contact.cue } else { s.stroke }
 }
 
 priv fn Stroke.start(cue: Stroke) -> physics.Point {
@@ -71,7 +81,7 @@ priv fn Stroke.start(cue: Stroke) -> physics.Point {
 }
 
 priv fn State.object(s: State) -> physics.Point {
-    physics.Point { x: s.object_x, y: s.object_y }
+    physics.Point { x: s.contact.object_x, y: s.contact.object_y }
 }
 
 priv fn State.shot(s: State) -> physics.Shot {
@@ -89,9 +99,9 @@ priv fn State.update(mut s: State, cue: Stroke, object: physics.Point) -> bool {
     if cue == s.current() && object == s.object() { return false }
     if s.mode == .Contact {
         if !physics.can_place(cue.start(), object) { return false }
-        s.contact = cue
-        s.object_x = object.x
-        s.object_y = object.y
+        s.contact.cue = cue
+        s.contact.object_x = object.x
+        s.contact.object_y = object.y
     } else {
         s.stroke = cue
     }
@@ -158,6 +168,10 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     match msg {
         .Select(mode) => if s.mode != mode {
             s.mode = mode
+            s.restore()
+        },
+        .Load(setup) => {
+            s.contact = setup
             s.restore()
         },
         .Side(left) => if left != s.left {
@@ -235,6 +249,7 @@ priv fn draw(s: State, mut v: web.View<Msg>) {
                     } else { v.text("Drag the ball to move. Tap the cloth to aim.") }
                 }
             }
+            if s.mode == .Contact { presets(mut v, s.contact) }
         }
         let result = if s.mode != .Diamond {
             if shot.cue.pocketed { "Cue ball drops into a pocket" } else { "Cue ball stops on the cloth" }

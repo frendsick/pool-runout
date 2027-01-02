@@ -106,6 +106,43 @@ def play_contact_drill(page):
         })"""
     )
 
+    # Aiming across the cloth above the 1 must not select its number.
+    ball = one.bounding_box()
+    x = ball["x"] + ball["width"] / 2
+    y = ball["y"] - 30
+    page.mouse.move(x - 45, y)
+    page.mouse.down()
+    aim = page.locator("#aim")
+    assert float(aim.input_value()) < 0
+    page.mouse.move(x + 45, y)
+    page.mouse.up()
+    assert float(aim.input_value()) > 0
+    assert page.evaluate("getSelection().toString()") == ""
+
+
+def replay_by_touch(page):
+    page.get_by_role("button", name="Contact", exact=True).tap()
+    page.get_by_role("button", name="Three rails").tap()
+    expect(page.locator(".number")).to_have_text("7")
+    expect(page.locator("#object-x")).to_have_value("239.6")
+    expect(page.locator(".surface")).to_be_in_viewport(ratio=1)
+
+    # Reverse spin puts the 1 outside the previous range for Object X.
+    page.get_by_role("button", name="Reverse spin").tap()
+    expect(page.locator("#object-x")).to_have_value("73.7")
+    expect(page.locator(".number")).to_have_text("1")
+    page.get_by_role("button", name="Play", exact=True).tap()
+    expect(page.get_by_role("button", name="Replay")).to_be_visible()
+    expect(page.locator(".object-ball")).to_have_count(0)
+    finish_y = page.locator(".target").get_attribute("cy")
+    expect(page.locator(".ball")).to_have_attribute("cy", finish_y)
+
+    page.get_by_role("button", name="Replay").tap()
+    expect(page.get_by_role("button", name="Pause")).to_be_in_viewport()
+    page.get_by_role("button", name="Power follow").tap()
+    expect(page.locator(".number")).to_have_text("4")
+    expect(page.get_by_role("button", name="Play", exact=True)).to_be_visible()
+
 
 def aim_by_touch(page):
     page.get_by_role("button", name="Free shot").tap()
@@ -151,6 +188,7 @@ if __name__ == "__main__":
                 )
                 phone.set_default_timeout(TIMEOUT_MS)
                 load_offline(phone, url)
+                replay_by_touch(phone)
                 aim_by_touch(phone)
             finally:
                 server.shutdown()

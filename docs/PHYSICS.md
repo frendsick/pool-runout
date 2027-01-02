@@ -4,6 +4,8 @@ Watch the shot at playing speed first. Use slow motion to check the cue ball jus
 
 ## Setting up the shots
 
+Select Diamond check for the square rebound. For the other three shots, select Contact and choose Power follow, Reverse spin, or Three rails. Select Straight to return to the [contact drill](#contact-and-roll).
+
 Use a 254 cm by 127 cm playing surface. One diamond is 31.75 cm. Each pair of coordinates gives the ball centre in centimetres, measured right from the left cushion nose and down from the top cushion nose. The top rail is a long rail.
 
 The positions and launch speeds below are estimates from the opening frames of the clips at normal speed. Use the tip mark in each clip to match the stroke. Adjust the aim for the actual pocket opening. The checks concern the path and pace, so a small difference in the final position is fine.

@@ -20,10 +20,14 @@ priv fn ball_gradient(mut v: web.View<Msg>, id: str, highlight: str, fill: str, 
     }
 }
 
-priv fn definitions(mut v: web.View<Msg>) {
+priv fn definitions(mut v: web.View<Msg>, ball: ObjectBall) {
     v.tag("defs") { v =>
         ball_gradient(mut v, "ivory", "#fff", "#f4f3ea", "#a4abb4")
-        ball_gradient(mut v, "yellow", "#ffe765", "#ffba08", "#965100")
+        match ball {
+            .One => ball_gradient(mut v, "object", "#ffe765", "#ffba08", "#965100"),
+            .Four => ball_gradient(mut v, "object", "#b981dd", "#7d3a9d", "#38194e"),
+            .Seven => ball_gradient(mut v, "object", "#ce685b", "#95291f", "#4b130f"),
+        }
         v.el("marker", id: "arrow") { v =>
             v.attr("orient", "auto")
             v.attr("markerWidth", "8")
@@ -52,14 +56,14 @@ priv fn route(mut v: web.View<Msg>, path: physics.Path, style: str) {
     }
 }
 
-priv fn object_ball(mut v: web.View<Msg>, path: physics.Path, elapsed: f64) {
+priv fn object_ball(mut v: web.View<Msg>, path: physics.Path, elapsed: f64, number: str) {
     if path.pocketed && elapsed >= path.duration { return }
     let ball = path.at(elapsed)
     v.el("g", class: "object-ball") { v =>
         v.attr("transform", "translate(${ball.x} ${ball.y})")
         v.el("circle") { v => v.attr("r", "${physics.RADIUS}") }
         v.el("circle", class: "spot") { v => v.attr("r", "1.75") }
-        v.el("path", class: "number") { v => v.attr("d", "M-0.58 -0.5L0.12 -1V1M-0.55 1H0.75") }
+        v.el("text", class: "number") { v => v.text(number) }
     }
 }
 
@@ -68,6 +72,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
     let y = shot.cue.start.y
     let ball = shot.cue.at(s.elapsed)
     let setup = s.elapsed == 0.0 && !s.playing
+    let object_number = match s.contact.ball { .One => "1", .Four => "4", .Seven => "7" }
     let label = if s.mode != .Diamond {
         "${result} at ${number(end.x)}, ${number(end.y)} cm"
     } else {
@@ -76,7 +81,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
     if shot.object is .Some(object) {
         let finish = object.at(object.duration)
         let outcome = if object.pocketed { "drops into a pocket" } else { "stays on the cloth" }
-        label.push(". The 1 ball ${outcome} at ${number(finish.x)}, ${number(finish.y)} cm.")
+        label.push(". The ${object_number} ball ${outcome} at ${number(finish.x)}, ${number(finish.y)} cm.")
     }
     v.div(class: "table") { v =>
         v.el("svg", class: "surface", role: "img", label: label) { v =>
@@ -91,7 +96,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
                 v.on(web.POINTER_CANCEL) { e => .Some(.Release(e.pointer_id)) }
                 v.on(web.LOST_POINTER_CAPTURE) { e => .Some(.Release(e.pointer_id)) }
             }
-            definitions(mut v)
+            definitions(mut v, s.contact.ball)
             if s.mode == .Diamond {
                 v.el("path", class: "straight") { v => v.attr("d", "M${x} ${y}V${end.y}") }
                 v.el("path", class: "measure") { v =>
@@ -117,7 +122,7 @@ priv fn table(mut v: web.View<Msg>, s: State, shot: physics.Shot, end: physics.P
                     v.el("path") { v => v.attr("d", "M0 0V2.2") }
                 }
             }
-            if shot.object is .Some(object) { object_ball(mut v, object, s.elapsed) }
+            if shot.object is .Some(object) { object_ball(mut v, object, s.elapsed, object_number) }
             if !shot.cue.pocketed || s.elapsed < shot.cue.duration {
                 v.el("circle", class: "ball") { v =>
                     v.attr("cx", "${ball.x}")

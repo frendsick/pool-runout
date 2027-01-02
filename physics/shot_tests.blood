@@ -57,7 +57,8 @@ test "running and check side deflect the rebound less at glancing angles" {
 }
 
 test "a rolling ball with no contact travels until it stops" {
-    let shot = shoot(Point { x: 50.0, y: 50.0 }, 0.0, 24.0, 0.0, 1.6)
+    // At 13.3 cm/s², an initial 26.6 cm/s gives two seconds of roll.
+    let shot = shoot(Point { x: 50.0, y: 50.0 }, 0.0, 26.6, 0.0, 1.6)
     assert (shot.duration - 2.0).abs() < 0.00001
-    assert (shot.cue.at(shot.duration).y - 26.0).abs() < POSITION_TOLERANCE_CM
+    assert (shot.cue.at(shot.duration).y - 23.4).abs() < POSITION_TOLERANCE_CM
 }
