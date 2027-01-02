@@ -43,10 +43,10 @@ pub struct Point {
 
 priv const ZERO: Point = Point { x: 0.0, y: 0.0 }
 
-priv fn Point.scale(p: Point, k: f64) -> Point { Point { x: p.x * k, y: p.y * k } }
-priv fn Point.minus(p: Point, q: Point) -> Point { Point { x: p.x - q.x, y: p.y - q.y } }
-priv fn Point.dot(p: Point, q: Point) -> f64 { p.x * q.x + p.y * q.y }
-priv fn Point.length(p: Point) -> f64 { p.dot(p).sqrt() }
+pub fn Point.scale(p: Point, k: f64) -> Point { Point { x: p.x * k, y: p.y * k } }
+pub fn Point.minus(p: Point, q: Point) -> Point { Point { x: p.x - q.x, y: p.y - q.y } }
+pub fn Point.dot(p: Point, q: Point) -> f64 { p.x * q.x + p.y * q.y }
+pub fn Point.length(p: Point) -> f64 { p.dot(p).sqrt() }
 
 /// Aim clockwise from the top of the table, in degrees.
 priv fn direction(aim: f64) -> Point {
@@ -58,8 +58,8 @@ priv fn advance(start: Point, dir: Point, distance: f64) -> Point {
     Point { x: start.x + dir.x * distance, y: start.y + dir.y * distance }
 }
 
-priv fn on_table(p: Point) -> bool {
-    p.x >= RADIUS && p.x <= LENGTH - RADIUS && p.y >= RADIUS && p.y <= WIDTH - RADIUS
+priv fn on_table(p: Point, inset: f64 = RADIUS) -> bool {
+    p.x >= inset && p.x <= LENGTH - inset && p.y >= inset && p.y <= WIDTH - inset
 }
 
 pub fn can_place(cue: Point, object: Point) -> bool {
@@ -306,6 +306,20 @@ priv fn collision(cue: Motion, object: Motion, duration: f64) -> Option<f64> {
         time += dt
     }
     .None
+}
+
+// Test both phases of a straight leg, which shares one line in the preview.
+priv fn clear_path(path: Path, ball: Point) -> bool {
+    let stationary = Motion { start: ball }
+    for leg in path.legs {
+        let until = leg.begin + leg.duration
+        if leg.roll is .Some(roll) {
+            if collision(roll.1, stationary, until - roll.0) is .Some(_) { return false }
+            until = roll.0
+        }
+        if collision(leg.motion, stationary, until - leg.begin) is .Some(_) { return false }
+    }
+    true
 }
 
 // Equal masses exchange velocity along the line of centres. Neither ball's

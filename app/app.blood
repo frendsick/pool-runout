@@ -23,13 +23,13 @@ pub struct Stroke {
 }
 
 @derive(Copy, Eq, web.Wire)
-pub enum Mode { Diamond, Free, Contact }
+pub enum Mode { Diamond, Free, Contact, Pattern }
 
 @derive(Copy, Eq, web.Wire)
 pub enum DragTarget { Aim, Cue, Object }
 
 @derive(Copy, Eq, web.Wire)
-pub enum ObjectBall { One, Four, Seven }
+pub enum ObjectBall { One, Four, Seven, Eight, Nine }
 
 // Default to the straight stun drill in docs/PHYSICS.md.
 @derive(Copy, Eq, web.Wire)
@@ -45,6 +45,9 @@ pub struct State {
     pub mode: Mode = .Diamond
     pub stroke: Stroke = Stroke {}
     pub contact: Setup = Setup {}
+    pub pattern: Option<Vec<Setup>> = .None
+    pub step: u64 = 0
+    pub mirrored: bool = false
     pub left: bool = false
     pub tips: f64 = 1.0
     pub elapsed: f64 = 0.0
@@ -61,6 +64,7 @@ pub enum Control { X, Y, ObjectX, ObjectY, Aim, Speed, Side, Height, Tips }
 pub enum Msg {
     Select(Mode)
     Load(Setup)
+    Mirror
     Side(bool)
     Adjust(Control, f64)
     Press(web.PointerEvent)
@@ -72,23 +76,28 @@ pub enum Msg {
     Frame(f64)
 }
 
+pub fn State.setup(s: State) -> Setup {
+    if s.pattern is .Some(shots) { shots[s.step] } else { s.contact }
+}
+
 pub fn State.current(s: State) -> Stroke {
-    if s.mode == .Contact { s.contact.cue } else { s.stroke }
+    if s.mode is .Contact | .Pattern { s.setup().cue } else { s.stroke }
 }
 
 priv fn Stroke.start(cue: Stroke) -> physics.Point {
     physics.Point { x: cue.x, y: cue.y }
 }
 
-priv fn State.object(s: State) -> physics.Point {
-    physics.Point { x: s.contact.object_x, y: s.contact.object_y }
+pub fn Setup.object(setup: Setup) -> physics.Point {
+    physics.Point { x: setup.object_x, y: setup.object_y }
 }
 
-priv fn State.shot(s: State) -> physics.Shot {
-    if s.mode == .Diamond { return physics.diamond_check(if s.left { .Left } else { .Right }, s.tips) }
+priv fn State.shot(s: State) -> Option<physics.Shot> {
+    if s.mode == .Pattern && s.pattern is .None { return .None }
+    if s.mode == .Diamond { return .Some(physics.diamond_check(if s.left { .Left } else { .Right }, s.tips)) }
     let cue = s.current()
-    let object: Option<physics.Point> = if s.mode == .Contact { .Some(s.object()) } else { .None }
-    physics.shoot(cue.start(), cue.aim, cue.speed, cue.side, cue.height, object)
+    let object: Option<physics.Point> = if s.mode is .Contact | .Pattern { .Some(s.setup().object()) } else { .None }
+    .Some(physics.shoot(cue.start(), cue.aim, cue.speed, cue.side, cue.height, object))
 }
 
 priv fn sidespin(s: State) -> f64 {
@@ -96,7 +105,7 @@ priv fn sidespin(s: State) -> f64 {
 }
 
 priv fn State.update(mut s: State, cue: Stroke, object: physics.Point) -> bool {
-    if cue == s.current() && object == s.object() { return false }
+    if cue == s.current() && object == s.setup().object() { return false }
     if s.mode == .Contact {
         if !physics.can_place(cue.start(), object) { return false }
         s.contact.cue = cue
@@ -111,6 +120,7 @@ priv fn State.update(mut s: State, cue: Stroke, object: physics.Point) -> bool {
 priv fn State.restore(mut s: State) {
     s.playing = false
     s.elapsed = 0.0
+    s.step = 0
     s.pointer = .None
 }
 
@@ -123,7 +133,7 @@ priv fn point_at(mut s: State, e: web.PointerEvent, press: bool) {
     let x = (if portrait { v } else { u }) * TABLE_LENGTH - RAIL_WIDTH
     let y = (if portrait { 1.0 - u } else { v }) * TABLE_WIDTH - RAIL_WIDTH
     let cue = s.current()
-    let object = s.object()
+    let object = s.setup().object()
     let dx = x - cue.x
     let dy = y - cue.y
     if press {
@@ -168,6 +178,12 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     match msg {
         .Select(mode) => if s.mode != mode {
             s.mode = mode
+            s.pattern = if mode == .Pattern { load_pattern(s.mirrored) } else { .None }
+            s.restore()
+        },
+        .Mirror => if s.mode == .Pattern {
+            s.mirrored = !s.mirrored
+            s.pattern = load_pattern(s.mirrored)
             s.restore()
         },
         .Load(setup) => {
@@ -180,7 +196,7 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         },
         .Adjust(control, value) => {
             let cue = s.current()
-            let object = s.object()
+            let object = s.setup().object()
             let tips = s.tips
             match control {
                 .X => cue.x = value,
@@ -204,16 +220,20 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         .Release(id) => if s.pointer == .Some(id) { s.pointer = .None },
         .Restore => s.restore(),
         .Slow => s.slow = !s.slow,
-        .PlayPause => {
+        .PlayPause => if s.shot() is .Some(shot) {
             s.pointer = .None
-            if s.elapsed >= s.shot().duration { s.elapsed = 0.0 }
+            if s.elapsed >= shot.duration { s.restore() }
             s.playing = !s.playing
         },
-        .Frame(dt) => if s.playing {
-            let duration = s.shot().duration
+        .Frame(dt) => if s.playing && s.shot() is .Some(shot) {
+            let duration = shot.duration
             let advance = if s.slow { dt * SLOW_MOTION_RATE } else { dt }
             s.elapsed = std.f64.min(s.elapsed + advance, duration)
             s.playing = s.elapsed < duration
+            if !s.playing && s.pattern is .Some(shots) && s.step + 1 < shots.len() {
+                s.step += 1
+                s.elapsed = 0.0
+            }
         },
     }
 }
@@ -227,9 +247,11 @@ priv fn listen(s: State, mut sub: web.Subs<Msg>) {
 }
 
 priv fn draw(s: State, mut v: web.View<Msg>) {
-    let shot = s.shot()
-    let end = shot.cue.at(shot.duration)
-    v.main(class: match s.mode { .Diamond => "drill", .Free => "free", .Contact => "free contact" }) { v =>
+    let mode = match s.mode {
+        .Diamond => "drill", .Free => "free", .Contact => "free contact", .Pattern => "pattern",
+    }
+    let preview = s.shot()
+    v.main(class: mode) { v =>
         v.attr("style", "--table-length:${TABLE_LENGTH};--table-width:${TABLE_WIDTH}")
         v.header { v =>
             v.h1(class: "wordmark") { v => v.text("Runout") }
@@ -237,11 +259,12 @@ priv fn draw(s: State, mut v: web.View<Msg>) {
                 toggle(mut v, "diamond", "Diamond check", s.mode == .Diamond, .Select(.Diamond))
                 toggle(mut v, "free", "Free shot", s.mode == .Free, .Select(.Free))
                 toggle(mut v, "contact", "Contact", s.mode == .Contact, .Select(.Contact))
+                toggle(mut v, "pattern", "7–8–9", s.mode == .Pattern, .Select(.Pattern))
             }
-            if s.mode != .Diamond {
+            if s.mode is .Free | .Contact {
                 v.p(class: "hint") { v =>
                     if s.elapsed > 0.0 || s.playing {
-                        if shot.cue.pocketed { v.text("Scratch") }
+                        if preview is .Some(shot) && shot.cue.pocketed { v.text("Scratch") }
                         else if s.mode == .Contact { v.text("Restore to move the balls") }
                         else { v.text("Restore to drag the cue ball") }
                     } else if s.mode == .Contact {
@@ -251,6 +274,12 @@ priv fn draw(s: State, mut v: web.View<Msg>) {
             }
             if s.mode == .Contact { presets(mut v, s.contact) }
         }
+        let .Some(shot) = preview else {
+            v.p(role: "status") { v => v.text("No clear runout found for this layout.") }
+            toggle(mut v, "mirror", "Mirror the 9", s.mirrored, .Mirror)
+            return
+        }
+        let end = shot.cue.at(shot.duration)
         let result = if s.mode != .Diamond {
             if shot.cue.pocketed { "Cue ball drops into a pocket" } else { "Cue ball stops on the cloth" }
         } else {
@@ -262,7 +291,15 @@ priv fn draw(s: State, mut v: web.View<Msg>) {
         table(mut v, s, shot, end, result)
         v.div(class: "controls") { v =>
             gauge(mut v, s)
-            if s.mode != .Diamond {
+            if s.mode == .Pattern {
+                v.div(class: "settings") { v =>
+                    v.span(role: "status") { v =>
+                        if s.elapsed >= shot.duration { v.text("Table clear") }
+                        else { v.text("On the ${s.setup().ball.number()}") }
+                    }
+                    toggle(mut v, "mirror", "Mirror the 9", s.mirrored, .Mirror)
+                }
+            } else if s.mode != .Diamond {
                 free_controls(mut v, s)
             } else {
                 diamond_controls(mut v, s, result)
