@@ -111,7 +111,7 @@ test "a rebound can knock the cue ball back into motion" {
     let object = shot.object.get()?
     assert (object.end(0).y - 2.8575).abs() < POSITION_TOLERANCE_CM
     assert shot.cue.at(0.4) == shot.cue.end(0)
-    assert shot.cue.at(1.0).y > 45.0
+    assert shot.cue.at(1.2).y > 45.0
 }
 
 test "a full follow shot can scratch while it is still accelerating" {

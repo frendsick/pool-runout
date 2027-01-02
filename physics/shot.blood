@@ -13,6 +13,7 @@ pub const TIP_OFFSET_IN_RADII: f64 = 0.25
 
 priv const DIAMOND_START_Y: f64 = 89.0
 priv const SLIDE_DECEL: f64 = 196.0
+priv const CURVE_TOLERANCE_CM: f64 = 0.001
 // Marlow’s mean for rolling pool balls, 0.016 g in cm/s². See docs/PHYSICS.md.
 priv const ROLL_DECEL: f64 = 15.7
 // For a solid sphere, 5/7 of an impulse to the centre survives the slide.
@@ -26,12 +27,16 @@ priv const INVERSE_INERTIA: f64 = 5.0 / 2.0
 // 0.28 and sqrt(1 - 0.28²). This height fits the two square diamond checks.
 priv const NOSE_HEIGHT: f64 = 0.28
 priv const NOSE_ARM: f64 = 0.96
-// Fit one diamond of deflection per tip in diamond-check.mp4. The
-// two-tip shot needs almost 40% of incoming normal speed along the rail.
-priv const SQUARE_SPEED_LOSS: f64 = 0.237
+// A square hit leaves a rolling ball sliding at 76% of its incoming
+// speed. It keeps 5/7 of that (54%) when it regains roll. See docs/PHYSICS.md.
+priv const SQUARE_RESTITUTION: f64 = 0.76
+// Use the rigid cushion estimate from Mathavan et al. as an upper bound.
+priv const GRAZING_RESTITUTION: f64 = 0.98
+// One diamond per tip in diamond-check.mp4 with the post-impact slide.
+priv const TANGENTIAL_TRANSFER: f64 = 0.175
 priv const MAX_TANGENTIAL_TRANSFER: f64 = 0.4
-// Fit the short check in reverse-spin.mp4 and slide in three-rails.mp4.
-priv const MAX_SPIN_DRAG: f64 = 0.5
+// Fit the short check in reverse-spin.mp4.
+priv const MAX_CHECK_DRAG: f64 = 0.5
 
 @derive(Copy, Eq, Show)
 pub enum Side { Left, Right }
@@ -166,8 +171,7 @@ priv fn Ball.motion(b: Ball, time: f64) -> Motion {
 // Curve only during the short slide after contact. Sweep short chords so
 // the same jaws, cushion noses and pocket openings apply throughout.
 priv fn curve_contact(m: Motion, duration: f64) -> Option<(f64, Contact)> {
-    let max_error_cm = 0.001f64
-    let step = (8.0 * max_error_cm / SLIDE_DECEL).sqrt()
+    let step = (8.0 * CURVE_TOLERANCE_CM / SLIDE_DECEL).sqrt()
     let t = 0.0
     let start = m.start
     while t < duration {
@@ -243,57 +247,64 @@ priv fn roll_speed(velocity: Point, rolling: Point) -> Point {
     advance(velocity, rolling.minus(velocity), 1.0 / (1.0 - ROLL_FRACTION))
 }
 
-// Twice the kinetic energy per unit mass, including horizontal and vertical spin.
-priv fn energy(velocity: Point, rotation: Point, spin: f64) -> f64 {
-    velocity.dot(velocity) + (rotation.dot(rotation) + spin * spin) / INVERSE_INERTIA
-}
-
 priv fn rebound(mut b: Ball, time: f64, m: Motion, rolling: Point, n: Point) {
-    let speed_squared = m.velocity.dot(m.velocity)
-    if speed_squared <= CONTACT_EPSILON * CONTACT_EPSILON { return }
     let tangent = Point { x: n.y, y: -n.x }
-    let normal = m.velocity.dot(n).abs()
+    let normal = -m.velocity.dot(n)
     let along = m.velocity.dot(tangent)
+    // A turn within the first chord can register at distance zero
+    // while the centre is still moving away. There is no new impulse.
+    if normal <= CONTACT_EPSILON {
+        b.launch(time, m.start, tangent.scale(along), tangent.scale(rolling.dot(tangent)))
+        return
+    }
+    let speed_squared = m.velocity.dot(m.velocity)
     let grip = normal * normal / speed_squared
 
     // The cushion touches above centre, so follow and draw affect slip too.
     let rotation = roll_speed(m.velocity, rolling)
-    let surface = along + NOSE_HEIGHT * rotation.dot(tangent)
+    let incoming_roll = rotation.dot(tangent)
+    let surface = along + NOSE_HEIGHT * incoming_roll
     let side = NOSE_ARM * b.spin
     let slip = side - surface
 
-    // A rolling ball's surface at the nose moves (1 + h) times as
-    // fast as its centre, where h is the nose height above centre in radii.
-    let nose_ratio = 1.0 + NOSE_HEIGHT
-    let mismatch = slip / nose_ratio
+    // The impulse along the cushion acts above and behind the centre.
+    // It changes both the roll along the cushion and the sidespin.
     let limit = MAX_TANGENTIAL_TRANSFER * normal
-    let transfer = std.f64.clamp(grip * mismatch / (1.0 + INVERSE_INERTIA), -limit, limit)
+    let impulse = std.f64.clamp(TANGENTIAL_TRANSFER * grip * slip, -limit, limit)
+    b.spin -= NOSE_ARM * INVERSE_INERTIA * impulse
+    let tangent_roll = incoming_roll + NOSE_HEIGHT * INVERSE_INERTIA * impulse
 
-    // Recover the impulse per unit mass for the sidespin change. Of an
-    // impulse J, 5/7 J survives in roll from translation. The torque from
-    // hitting above centre contributes another 5/7 hJ through forward roll.
-    let impulse = transfer / (ROLL_FRACTION * nose_ratio)
-    let spin = b.spin - NOSE_ARM * INVERSE_INERTIA * impulse
-    let away = normal * (1.0 - SQUARE_SPEED_LOSS * grip)
-    let outgoing = advance(n.scale(away), tangent, along + transfer)
+    // Interpolate the immediate rebound speed independently of the
+    // slide. A glancing hit loses less speed and takes less sidespin.
+    let loss = (GRAZING_RESTITUTION - SQUARE_RESTITUTION) * grip * grip
+    let away = normal * (GRAZING_RESTITUTION - loss)
+    let outgoing = advance(n.scale(away), tangent, along + impulse)
 
-    // Check side loses pace at impact. Excess running side adds pace,
-    // then the ball slides briefly before settling into roll.
-    let check = std.f64.max(0.0, -surface * side / speed_squared)
-    let running = std.f64.max(0.0, surface * slip / speed_squared)
-    let velocity = outgoing.scale(1.0 - grip * std.f64.min(MAX_SPIN_DRAG, check))
-    let target = velocity.scale(1.0 - grip * std.f64.min(MAX_SPIN_DRAG, running * running))
-    // A grazing contact cannot turn a sliding ball into a rolling one.
-    let slide = rolling.dot(tangent) - along
-    let rolling_out = advance(target, tangent, slide * (1.0 - grip))
+    // Normalise the slip up the nose so a square rolling hit leaves
+    // with stun. The cushion can only remove one normal speed of follow.
+    // Excess topspin still acts towards the rail after the ball rebounds.
+    let inward = -rotation.dot(n)
+    let lift = (inward + NOSE_HEIGHT * normal) / (1.0 + NOSE_HEIGHT)
+    let normal_roll = std.f64.clamp(lift, -normal, normal) - inward
+    let rotation_out = advance(n.scale(normal_roll), tangent, tangent_roll)
 
-    // The fitted losses assume a rolling approach. If the ball is still
-    // sliding, it may lack the forward rotation assumed by the rebound.
-    let before = energy(m.velocity, rotation, b.spin)
-    let after = energy(velocity, roll_speed(velocity, rolling_out), spin)
-    let scale = if after > before { (before / after).sqrt() } else { 1.0 }
-    b.spin = spin * scale
-    b.launch(time, m.start, velocity.scale(scale), rolling_out.scale(scale))
+    let check = std.f64.clamp(-surface * side / speed_squared, 0.0, MAX_CHECK_DRAG)
+    let retained = 1.0 - grip * check
+    let velocity = outgoing.scale(retained)
+    let target = advance(outgoing, rotation_out.minus(outgoing), 1.0 - ROLL_FRACTION).scale(retained)
+
+    // If follow pulls the ball back before it clears the sweep
+    // tolerance (v²/2a), keep only the motion along the rail.
+    if target.dot(n) < 0.0 {
+        let slip = velocity.minus(target)
+        let inward_accel = SLIDE_DECEL * slip.dot(n) / slip.length()
+        let speed = velocity.dot(n)
+        if speed * speed <= 2.0 * inward_accel * CURVE_TOLERANCE_CM {
+            b.launch(time, m.start, tangent.scale(velocity.dot(tangent)), tangent.scale(target.dot(tangent)))
+            return
+        }
+    }
+    b.launch(time, m.start, velocity, target)
 }
 
 priv fn Ball.finish(mut b: Ball, drill: bool = false) {
